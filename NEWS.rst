@@ -10,6 +10,8 @@ Python 3.10 support is EOL and removed.
 Python 3.15 is now supported.
 Known limitation: free-threaded Python 3.15 (``3.15t``) on 32-bit platforms is not yet supported, because pybind11 3.1.0 and older break the NumPy 2.5.2+ interoperability there (`pybind11 #6200 <https://github.com/pybind/pybind11/pull/6200>`__).
 
+Building openPMD-api now requires a compiler that supports C++20 or newer.
+The minimum supported compilers are GCC 10+, Clang 14+, MSVC 19.29+ and ICX 2022.0+.
 
 0.17.0
 ------
