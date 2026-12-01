@@ -5,8 +5,8 @@
 attribute_writing_ranks = 0
 
 [adios2.dataset]
-# one of "adios2_default", "row_major" or "column_major"
-array_ordering = "adios2_default"
+# one of "row_major" or "column_major"
+array_ordering = "row_major"
 
 [adios2.engine]
 type = "sst"

@@ -99,10 +99,7 @@ TEST_CASE("serial_adios2_array_ordering", "[serial][adios2]")
         "../samples/array_ordering.json_row_major.bp",
         R"({"adios2":{"dataset":{"array_ordering":"row_major"}}})",
         true);
-    writeAndRead(
-        "../samples/array_ordering.json_adios2_default.bp",
-        R"({"adios2":{"dataset":{"array_ordering":"adios2_default"}}})",
-        true);
+    writeAndRead("../samples/array_ordering.default.bp", R"({})", true);
     writeAndRead(
         "../samples/array_ordering.json_column_major.bp",
         R"({"adios2":{"dataset":{"array_ordering":"column_major"}}})",
@@ -188,7 +185,7 @@ TEST_CASE("serial_adios2_array_ordering_gpu", "[serial][adios2][cuda]")
 
     write(
         "../samples/array_ordering.gpu_dataset_override.bp",
-        R"({"adios2":{"dataset":{"array_ordering":"adios2_default"}}})",
+        R"({"adios2":{"dataset":{"array_ordering":"column_major"}}})",
         R"({"adios2":{"dataset":{"array_ordering":"row_major"}}})");
     readAndCheck("../samples/array_ordering.gpu_dataset_override.bp");
 

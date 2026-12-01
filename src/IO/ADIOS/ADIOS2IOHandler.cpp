@@ -447,11 +447,7 @@ ADIOS2IOHandlerImpl::ArrayOrdering ADIOS2IOHandlerImpl::parseArrayOrdering(
 {
     std::string ordering = value;
     auxiliary::lowerCase(ordering);
-    if (ordering == "adios2_default")
-    {
-        return ArrayOrdering::Adios2Default;
-    }
-    else if (ordering == "row_major")
+    if (ordering == "row_major")
     {
         return ArrayOrdering::RowMajor;
     }
@@ -463,8 +459,7 @@ ADIOS2IOHandlerImpl::ArrayOrdering ADIOS2IOHandlerImpl::parseArrayOrdering(
     {
         throw error::BackendConfigSchema(
             configPath,
-            "Must be one of 'adios2_default', 'row_major' or "
-            "'column_major', but was '" +
+            "Must be one of 'row_major' or 'column_major', but was '" +
                 ordering + "'.");
     }
 }

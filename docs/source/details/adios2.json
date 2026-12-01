@@ -9,7 +9,7 @@
       }
     },
     "dataset": {
-      "array_ordering": "adios2_default",
+      "array_ordering": "row_major",
       "operators": [
         {
           "type": "blosc",

@@ -290,12 +290,11 @@ private:
 
     enum class ArrayOrdering : char
     {
-        Adios2Default,
         RowMajor,
         ColumnMajor
     };
 
-    ArrayOrdering m_arrayOrdering = ArrayOrdering::Adios2Default;
+    ArrayOrdering m_arrayOrdering = ArrayOrdering::RowMajor;
 
     enum class ModifiableAttributes : char
     {
@@ -515,13 +514,11 @@ private:
     void
     applyArrayOrdering(adios2::Variable<T> &var, ArrayOrdering arrayOrdering)
     {
-#if openPMD_HAS_ADIOS_2_10 &&                                                  \
-    (defined(ADIOS2_HAVE_GPU_SUPPORT) || defined(ADIOS2_HAVE_KOKKOS))
+#if openPMD_HAS_ADIOS_2_13 ||                                                  \
+    (openPMD_HAS_ADIOS_2_10 &&                                                 \
+     (defined(ADIOS2_HAVE_GPU_SUPPORT) || defined(ADIOS2_HAVE_KOKKOS)))
         switch (arrayOrdering)
         {
-        case ArrayOrdering::Adios2Default:
-            // leave the layout up to ADIOS2
-            break;
         case ArrayOrdering::RowMajor:
             var.SetArrayLayout(adios2::ArrayOrdering::RowMajor);
             break;
@@ -531,7 +528,10 @@ private:
         }
 #else
         (void)var;
-        if (arrayOrdering != ArrayOrdering::Adios2Default &&
+        // Row-major is openPMD's natural layout and the ADIOS2 default for
+        // host buffers, so it can be silently accepted here. Only an explicit
+        // request for column-major ordering cannot be honored.
+        if (arrayOrdering == ArrayOrdering::ColumnMajor &&
             !printedWarningsAlready.arrayOrderingUnsupported)
         {
             std::cerr
@@ -777,7 +777,7 @@ namespace detail
             adios2::Dims const &count = adios2::Dims(),
             bool const constantDims = false,
             ADIOS2IOHandlerImpl::ArrayOrdering arrayOrdering =
-                ADIOS2IOHandlerImpl::ArrayOrdering::Adios2Default);
+                ADIOS2IOHandlerImpl::ArrayOrdering::RowMajor);
 
         static constexpr char const *errorMsg = "ADIOS2: defineVariable()";
     };
