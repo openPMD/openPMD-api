@@ -348,6 +348,31 @@ void many_iterations_linear(std::string const &ext)
         REQUIRE(read.iterations.size() <= 1);
         REQUIRE_THROWS_AS(read.snapshots()[0], error::WrongAPIUsage);
     }
+
+    {
+        /*
+         * Same traversal without explicitly closing the Iterations. The
+         * implicit close upon advancing must erase them as well, so memory
+         * stays bounded in default read-linear mode too.
+         */
+        Series read(name, Access::READ_LINEAR);
+        size_t counter = 0;
+        for (auto &[index, iteration] : read.snapshots())
+        {
+            (void)index;
+            auto chunk = iteration.meshes["E"]["x"].loadChunk<int>({0}, {4});
+            read.flush();
+            auto array = chunk.get();
+            for (size_t i = 0; i < data.size(); ++i)
+            {
+                REQUIRE(array[i] == data[i]);
+            }
+            ++counter;
+            REQUIRE(read.iterations.size() <= 1);
+        }
+        REQUIRE(counter == nIterations);
+        REQUIRE(read.iterations.size() <= 1);
+    }
 }
 
 TEST_CASE("many_iterations_linear", "[serial]")
