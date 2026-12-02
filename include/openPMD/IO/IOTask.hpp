@@ -30,10 +30,10 @@
 #include "openPMD/auxiliary/Variant.hpp"
 #include "openPMD/backend/Attribute.hpp"
 #include "openPMD/backend/ParsePreference.hpp"
+#include "openPMD/backend/WritableId.hpp"
 
 #include <any>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -772,7 +772,7 @@ template <>
 struct OPENPMDAPI_EXPORT
     Parameter<Operation::DEREGISTER> : public AbstractParameter
 {
-    Parameter(void const *ptr_in, std::uint64_t writable_id_in)
+    Parameter(void const *ptr_in, WritableId writable_id_in)
         : former_parent(ptr_in), writable_id(writable_id_in)
     {}
 
@@ -795,7 +795,7 @@ struct OPENPMDAPI_EXPORT
      * value so that this task does not depend on the (dangling) address of the
      * destroyed Writable.
      */
-    std::uint64_t writable_id = 0;
+    WritableId writable_id = 0;
 };
 
 template <>

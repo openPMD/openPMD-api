@@ -22,13 +22,13 @@
 #pragma once
 
 #include "openPMD/IO/AbstractIOHandler.hpp"
+#include "openPMD/backend/WritableId.hpp"
 #include "openPMD/config.hpp"
 #if openPMD_HAVE_HDF5
 #include "openPMD/IO/AbstractIOHandlerImpl.hpp"
 
 #include "openPMD/auxiliary/JSON_internal.hpp"
 
-#include <cstdint>
 #include <hdf5.h>
 #include <optional>
 #include <unordered_map>
@@ -87,7 +87,7 @@ public:
 
     // Keyed by Writable::id() (stable across destruction) instead of the
     // Writable address.
-    std::unordered_map<std::uint64_t, std::string> m_fileNames;
+    std::unordered_map<WritableId, std::string> m_fileNames;
     std::unordered_map<std::string, hid_t> m_fileNamesWithID;
 
     std::unordered_set<hid_t> m_openFileIDs;
