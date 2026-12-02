@@ -363,7 +363,7 @@ void HDF5IOHandlerImpl::createFile(
         writable->abstractFilePosition =
             std::make_shared<HDF5FilePosition>("/");
 
-        m_fileNames[writable] = name;
+        m_fileNames[writable->id()] = name;
         m_fileNamesWithID[std::move(name)] = id;
         m_openFileIDs.insert(id);
     }
@@ -498,7 +498,7 @@ void HDF5IOHandlerImpl::createPath(
         writable->abstractFilePosition =
             std::make_shared<HDF5FilePosition>(path);
 
-        m_fileNames[writable] = file.name;
+        m_fileNames[writable->id()] = file.name;
     }
 }
 
@@ -1159,7 +1159,7 @@ void HDF5IOHandlerImpl::createDataset(
         writable->abstractFilePosition =
             std::make_shared<HDF5FilePosition>(name);
 
-        m_fileNames[writable] = file.name;
+        m_fileNames[writable->id()] = file.name;
     }
 }
 
@@ -1240,7 +1240,7 @@ void HDF5IOHandlerImpl::extendDataset(
 void HDF5IOHandlerImpl::availableChunks(
     Writable *writable, Parameter<Operation::AVAILABLE_CHUNKS> &parameters)
 {
-    auto fname = m_fileNames.find(writable);
+    auto fname = m_fileNames.find(writable->id());
     VERIFY(
         fname != m_fileNames.end(), "[HDF5] File name not found in writable");
     auto fid = m_fileNamesWithID.find(fname->second);
@@ -1328,7 +1328,7 @@ void HDF5IOHandlerImpl::openFile(
         name += ".h5";
 
     // this may (intentionally) overwrite
-    m_fileNames[writable] = name;
+    m_fileNames[writable->id()] = name;
 
     // check if file already open
     auto search = m_fileNamesWithID.find(name);
@@ -1379,7 +1379,7 @@ void HDF5IOHandlerImpl::closeFile(
     File file = *optionalFile;
     H5Fclose(file.id);
     m_openFileIDs.erase(file.id);
-    m_fileNames.erase(writable);
+    m_fileNames.erase(writable->id());
 
     m_fileNamesWithID.erase(file.name);
 }
@@ -1464,8 +1464,8 @@ void HDF5IOHandlerImpl::openPath(
     writable->written = true;
     writable->abstractFilePosition = std::make_shared<HDF5FilePosition>(path);
 
-    m_fileNames.erase(writable);
-    m_fileNames.insert({writable, file.name});
+    m_fileNames.erase(writable->id());
+    m_fileNames.insert({writable->id(), file.name});
 }
 
 void HDF5IOHandlerImpl::openDataset(
@@ -1719,7 +1719,7 @@ void HDF5IOHandlerImpl::openDataset(
     writable->written = true;
     writable->abstractFilePosition = std::make_shared<HDF5FilePosition>(name);
 
-    m_fileNames[writable] = file.name;
+    m_fileNames[writable->id()] = file.name;
 }
 
 void HDF5IOHandlerImpl::deleteFile(
@@ -1752,7 +1752,7 @@ void HDF5IOHandlerImpl::deleteFile(
         writable->abstractFilePosition.reset();
 
         m_openFileIDs.erase(file_id);
-        m_fileNames.erase(writable);
+        m_fileNames.erase(writable->id());
         m_fileNamesWithID.erase(name);
     }
 }
@@ -1811,7 +1811,7 @@ void HDF5IOHandlerImpl::deletePath(
         writable->written = false;
         writable->abstractFilePosition.reset();
 
-        m_fileNames.erase(writable);
+        m_fileNames.erase(writable->id());
     }
 }
 
@@ -1869,7 +1869,7 @@ void HDF5IOHandlerImpl::deleteDataset(
         writable->written = false;
         writable->abstractFilePosition.reset();
 
-        m_fileNames.erase(writable);
+        m_fileNames.erase(writable->id());
     }
 }
 
@@ -2085,7 +2085,7 @@ void HDF5IOHandlerImpl::writeDataset(
         throw std::runtime_error("[HDF5] Datatype not implemented in HDF5 IO");
     }
 
-    m_fileNames[writable] = file.name;
+    m_fileNames[writable->id()] = file.name;
 }
 
 void HDF5IOHandlerImpl::writeAttribute(
@@ -2447,7 +2447,7 @@ void HDF5IOHandlerImpl::writeAttribute(
         "[HDF5] Internal error: Failed to write attribute " + name + " at " +
             concrete_h5_file_position(writable));
 
-    m_fileNames[writable] = file.name;
+    m_fileNames[writable->id()] = file.name;
 }
 
 void HDF5IOHandlerImpl::readDataset(
@@ -3500,9 +3500,10 @@ void HDF5IOHandlerImpl::listAttributes(
 }
 
 void HDF5IOHandlerImpl::deregister(
-    Writable *writable, Parameter<Operation::DEREGISTER> const &)
+    Writable *, Parameter<Operation::DEREGISTER> const &parameter)
 {
-    m_fileNames.erase(writable);
+    // Do not access the (already destroyed) Writable; use its stable id.
+    m_fileNames.erase(parameter.writable_id);
 }
 
 void HDF5IOHandlerImpl::touch(Writable *, Parameter<Operation::TOUCH> const &)
@@ -3513,7 +3514,7 @@ void HDF5IOHandlerImpl::touch(Writable *, Parameter<Operation::TOUCH> const &)
 std::optional<HDF5IOHandlerImpl::File>
 HDF5IOHandlerImpl::getFile(Writable *writable)
 {
-    auto it = m_fileNames.find(writable);
+    auto it = m_fileNames.find(writable->id());
     if (it == m_fileNames.end())
     {
         return std::optional<File>();
