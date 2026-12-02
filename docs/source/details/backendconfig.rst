@@ -218,6 +218,13 @@ Explanation of the single keys:
   Additionally, specifying ``"disk_override"``, ``"buffer_override"`` or ``"new_step_override"`` will take precedence over options specified without the ``_override`` suffix, allowing to invert the normal precedence order.
   This way, a data producing code can hardcode the preferred flush target per ``flush()`` call, but users can e.g. still entirely deactivate flushing to disk in the ``Series`` constructor by specifying ``preferred_flush_target = buffer_override``.
   This is useful when applying the asynchronous IO capabilities of the BP5 engine.
+* ``adios2.dataset.array_ordering``: Forwards the array ordering to ``adios2::Variable::SetArrayLayout``.
+  Possible values are ``"row_major"`` (default) and ``"column_major"``.
+  The openPMD-api uses row-major (C-order) semantics for datasets, so ``"row_major"`` is the natural choice and is applied by default to all datasets.
+  This matters in particular for GPU buffers: since ADIOS2 2.13, multidimensional GPU buffers require an explicit array layout, and openPMD-api now sets ``"row_major"`` instead of leaving the decision to ADIOS2.
+  The option is effective with ADIOS2 2.10 or newer built with GPU support (CUDA or Kokkos), and with any ADIOS2 2.13 or newer build.
+  In older builds without layout support, ``"row_major"`` is silently accepted (it matches the default behavior) while an explicit ``"column_major"`` emits a warning since it cannot take effect.
+  Can also be set via the environment variable ``OPENPMD_ADIOS2_ARRAY_ORDERING``; a JSON/TOML option takes precedence.
 * ``adios2.dataset.operators``: This key contains either a single ADIOS2 `operator <https://adios2.readthedocs.io/en/latest/components/components.html#operator>`_ or a list of operators, used to enable compression or dataset transformations.
   Each operator is an object with two keys:
 

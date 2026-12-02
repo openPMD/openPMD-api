@@ -9,6 +9,7 @@
       }
     },
     "dataset": {
+      "array_ordering": "row_major",
       "operators": [
         {
           "type": "blosc",
