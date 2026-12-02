@@ -2767,14 +2767,6 @@ Series::iterations_iterator Series::eraseIteration(iterations_iterator it)
     // Memory-only erase: deliberately bypass Container::erase, which would
     // enqueue a DELETE_PATH operation and delete data from the backend.
     auto next = iterations.container().erase(it);
-    // Writable::~Writable() enqueues a DEREGISTER task that carries the
-    // Writable's stable id. Drain it now so that backend bookkeeping does not
-    // accumulate for every erased Iteration; correctness does not depend on
-    // this because the id cannot be reused by a newly allocated Writable.
-    if (auto handler = IOHandler(); handler)
-    {
-        handler->flush(internal::defaultFlushParams);
-    }
     return next;
 }
 
