@@ -24,8 +24,11 @@
  * number of Iterations increases.
  *
  * Usage:
- *   ./16_benchmark_many_iterations <file> <n_iterations> [write|read]
- *       [file|group|variable] [json-config]
+ *   ./16_benchmark_many_iterations [<file> [<n_iterations>
+ *       [write|read|both] [file|group|variable] [json-config]]]
+ *
+ * All arguments are optional and default to a small, self-contained benchmark
+ * that can be run by the test suite without further configuration.
  *
  * Examples:
  *   # HDF5, one tiny file per Iteration
@@ -176,15 +179,13 @@ void readIterations(
 
 int main(int argc, char **argv)
 {
-    if (argc < 3)
-    {
-        std::cerr << "Usage: " << argv[0]
-                  << " <file> <n_iterations> [write|read|both] "
-                     "[file|group|variable] [json-config]\n";
-        return 1;
-    }
-    std::string file = argv[1];
-    size_t n = static_cast<size_t>(std::stoull(argv[2]));
+    /*
+     * Defaults so that the example works when run without arguments (e.g. as
+     * part of the test suite). JSON is available in every build.
+     */
+    std::string file =
+        argc > 1 ? argv[1] : "../samples/16_benchmark_many_iterations_%T.json";
+    size_t n = argc > 2 ? static_cast<size_t>(std::stoull(argv[2])) : 100;
     std::string mode = argc > 3 ? argv[3] : "both";
     IterationEncoding encoding =
         argc > 4 ? parseEncoding(argv[4]) : IterationEncoding::fileBased;
