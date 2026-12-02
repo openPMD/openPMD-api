@@ -715,13 +715,12 @@ std::optional<StatefulIterator *> StatefulIterator::loopBody(Seek const &seek)
             {
                 currentIteration.close();
             }
-            // sic! only erase if the Iteration was explicitly closed from user
-            // code, don't implicitly sweep the iteration away from under the
-            // user
-            // @TODO: does this mean that performant use of read-linear requires
-            // explicit use of Iteration::close()?
-            else if (
-                series.IOHandler()->m_frontendAccess == Access::READ_LINEAR)
+            // In linear read mode, reclaim the Iteration now that it is closed.
+            // This deliberately also covers the implicit close above, so that
+            // continuing to iterate keeps memory bounded even if the user did
+            // not call Iteration::close() explicitly. Retained handles are
+            // marked stale, but keep owning their detached data.
+            if (series.IOHandler()->m_frontendAccess == Access::READ_LINEAR)
             {
                 data.series.eraseIteration(
                     iterations.find(*maybe_current_iteration));
