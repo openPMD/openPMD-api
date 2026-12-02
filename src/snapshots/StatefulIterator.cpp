@@ -101,8 +101,8 @@ StatefulIterator::SharedData::~SharedData()
 #if 0
     std::map<iteration_index_t, size_t> tmp;
     std::copy(
-        seen_iterations.begin(),
-        seen_iterations.end(),
+        seen_iterations.seen.begin(),
+        seen_iterations.seen.end(),
         std::inserter(tmp, tmp.begin()));
     std::cout << "SEEN ITERATIONS:\n";
     for(auto [it, step]: tmp)
@@ -273,24 +273,49 @@ auto StatefulIterator::turn_into_end_iterator(TypeOfEndIterator type) -> void
     }
 }
 
-namespace
+void StatefulIterator::SharedData::SeenIterations::track(
+    std::vector<Iteration::IterationIndex_t> &indexes,
+    size_t step,
+    bool many_iterations)
 {
-    /*
-     * If any Iteration in `indexes` is already known in `seen_iterations`,
-     * ignore it now. Otherwise, put it in `seen_iterations` now.
-     */
-    auto restrict_to_unseen_iterations(
-        std::vector<Iteration::IterationIndex_t> &indexes,
-        std::unordered_map<Iteration::IterationIndex_t, size_t>
-            &seen_iterations,
-        size_t insert_into_step) -> void
+    if (many_iterations)
     {
+        /*
+         * `many_iterations` mode: Do not remember processed Iterations.
+         * Instead, require strictly increasing iteration indices so that
+         * Iterations can never repeat and therefore never need to be looked up
+         * again.
+         */
+        for (auto idx : indexes)
+        {
+            if (last_seen.has_value() && idx <= *last_seen)
+            {
+                throw error::WrongAPIUsage(
+                    "[StatefulIterator] Iteration " + std::to_string(idx) +
+                    " is not strictly larger than the previously processed "
+                    "Iteration " +
+                    std::to_string(*last_seen) +
+                    ". The Series was opened with `many_iterations = true`, "
+                    "which only supports strictly increasing iteration indices "
+                    "and visiting each Iteration at most once. Disable "
+                    "`many_iterations` for out-of-order or repeated "
+                    "Iterations.");
+            }
+            last_seen = idx;
+        }
+    }
+    else
+    {
+        /*
+         * If any Iteration in `indexes` is already known in `seen`, ignore it
+         * now. Otherwise, put it in `seen` now.
+         */
         for (auto vec_it = indexes.rbegin(); vec_it != indexes.rend();)
         {
-            auto map_it = seen_iterations.find(*vec_it);
-            if (map_it == seen_iterations.end())
+            auto map_it = seen.find(*vec_it);
+            if (map_it == seen.end())
             {
-                seen_iterations.emplace_hint(map_it, *vec_it, insert_into_step);
+                seen.emplace_hint(map_it, *vec_it, step);
                 ++vec_it;
             }
             else
@@ -303,50 +328,34 @@ namespace
             }
         }
     }
+}
 
-    void enforce_monotonously_increasing_iterations(
-        std::vector<Iteration::IterationIndex_t> &indexes,
-        std::optional<Iteration::IterationIndex_t> &lastSeenIteration)
+void StatefulIterator::SharedData::SeenIterations::record(
+    Iteration::IterationIndex_t index, size_t step, bool many_iterations)
+{
+    if (many_iterations)
     {
-        /*
-         * `many_iterations` mode: Do not remember processed Iterations.
-         * Instead, require strictly increasing iteration indices so that
-         * Iterations can never repeat and therefore never need to be looked up
-         * again.
-         */
-        for (auto idx : indexes)
-        {
-            if (lastSeenIteration.has_value() && idx <= *lastSeenIteration)
-            {
-                throw error::WrongAPIUsage(
-                    "[StatefulIterator] Iteration " + std::to_string(idx) +
-                    " is not strictly larger than the previously processed "
-                    "Iteration " +
-                    std::to_string(*lastSeenIteration) +
-                    ". The Series was opened with `many_iterations = true`, "
-                    "which only supports strictly increasing iteration indices "
-                    "and visiting each Iteration at most once. Disable "
-                    "`many_iterations` for out-of-order or repeated "
-                    "Iterations.");
-            }
-            lastSeenIteration = idx;
-        }
+        last_seen = index;
     }
-} // namespace
+    else
+    {
+        seen[index] = step;
+    }
+}
+
+std::optional<Iteration::IterationIndex_t>
+StatefulIterator::SharedData::SeenIterations::lastSeen(
+    bool many_iterations) const
+{
+    return many_iterations ? last_seen : std::nullopt;
+}
 
 auto StatefulIterator::track_seen_iterations(
     std::vector<iteration_index_t> &indexes, size_t step) -> void
 {
     auto &data = get();
-    if (data.series.get().m_manyIterations)
-    {
-        enforce_monotonously_increasing_iterations(
-            indexes, data.m_lastSeenIteration);
-    }
-    else
-    {
-        restrict_to_unseen_iterations(indexes, data.seen_iterations, step);
-    }
+    data.seen_iterations.track(
+        indexes, step, data.series.get().m_manyIterations);
 }
 
 auto StatefulIterator::resetCurrentIterationToBegin(
