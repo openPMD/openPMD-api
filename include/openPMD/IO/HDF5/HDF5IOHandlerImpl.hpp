@@ -28,6 +28,7 @@
 
 #include "openPMD/auxiliary/JSON_internal.hpp"
 
+#include <cstdint>
 #include <hdf5.h>
 #include <optional>
 #include <unordered_map>
@@ -84,7 +85,9 @@ public:
     deregister(Writable *, Parameter<Operation::DEREGISTER> const &) override;
     void touch(Writable *, Parameter<Operation::TOUCH> const &) override;
 
-    std::unordered_map<Writable *, std::string> m_fileNames;
+    // Keyed by Writable::id() (stable across destruction) instead of the
+    // Writable address.
+    std::unordered_map<std::uint64_t, std::string> m_fileNames;
     std::unordered_map<std::string, hid_t> m_fileNamesWithID;
 
     std::unordered_set<hid_t> m_openFileIDs;

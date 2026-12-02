@@ -23,6 +23,7 @@
 #include "openPMD/IO/AbstractIOHandler.hpp"
 #include "openPMD/IO/InvalidatableFile.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -123,6 +124,17 @@ public:
     Writable &operator=(Writable const &other) = delete;
     Writable &operator=(Writable &&other) = delete;
 
+    /** Stable identity of this Writable.
+     *
+     * Unlike the address of the object, this identifier is never reused, so
+     * deferred tasks may safely refer to it even after the Writable has been
+     * destroyed.
+     */
+    std::uint64_t id() const noexcept
+    {
+        return m_id;
+    }
+
     /** Flush the corresponding Series object
      *
      * Writable connects all objects of an openPMD series through a linked list
@@ -201,5 +213,10 @@ OPENPMD_private
      *
      */
     bool written = false;
+    /**
+     * Stable, process-unique identity. Assigned once at construction and never
+     * reused, unlike the address of this object.
+     */
+    std::uint64_t const m_id;
 };
 } // namespace openPMD
