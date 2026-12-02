@@ -22,8 +22,8 @@
 
 #include "openPMD/IO/AbstractIOHandler.hpp"
 #include "openPMD/IO/InvalidatableFile.hpp"
+#include "openPMD/backend/WritableId.hpp"
 
-#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -130,7 +130,7 @@ public:
      * deferred tasks may safely refer to it even after the Writable has been
      * destroyed.
      */
-    std::uint64_t id() const noexcept
+    WritableId id() const noexcept
     {
         return m_id;
     }
@@ -217,6 +217,6 @@ OPENPMD_private
      * Stable, process-unique identity. Assigned once at construction and never
      * reused, unlike the address of this object.
      */
-    std::uint64_t const m_id;
+    WritableId const m_id;
 };
 } // namespace openPMD
