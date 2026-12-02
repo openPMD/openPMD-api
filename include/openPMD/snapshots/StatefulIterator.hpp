@@ -261,6 +261,11 @@ class StatefulIterator
          * is remembered and Iterations are required to be strictly increasing.
          */
         std::optional<iteration_index_t> m_lastSeenIteration;
+        // @TODO current use of the two above fields is fickle, and depends on
+        // hundreds of small if conditions for the `many_iterations` mode. could
+        // we instead encapsulate them both in a shared struct and access the
+        // values indirectly through methods that require passing a boolean flag
+        // `many_iterations`?
 
         /*
          * This returns the current value of `During_t::iteration_idx` if that
