@@ -267,12 +267,12 @@ auto StatefulSnapshotsContainer::operator[](key_type const &key)
     assert(access::write(access));
 
     auto const &manyIterations = s.series.get().m_manyIterations;
-    if (manyIterations && s.m_lastSeenIteration.has_value() &&
-        key <= *s.m_lastSeenIteration)
+    if (auto lastSeen = s.seen_iterations.lastSeen(manyIterations);
+        lastSeen.has_value() && key <= *lastSeen)
     {
         throw error::WrongAPIUsage(
             "[WriteIterations] Cannot access Iteration " + std::to_string(key) +
-            " after Iteration " + std::to_string(*s.m_lastSeenIteration) +
+            " after Iteration " + std::to_string(*lastSeen) +
             ". The Series was opened with `many_iterations = true`, which "
             "only supports strictly increasing iteration indices and visiting "
             "each Iteration at most once. Disable `many_iterations` to "
@@ -304,10 +304,6 @@ auto StatefulSnapshotsContainer::operator[](key_type const &key)
 
     // create new
     auto &res = s.series.iterations[key];
-    if (manyIterations)
-    {
-        s.m_lastSeenIteration = key;
-    }
     Iteration::BeginStepStatus status = [&]() {
         try
         {
@@ -340,18 +336,13 @@ auto StatefulSnapshotsContainer::operator[](key_type const &key)
                     "Backend reported OVER status while trying to create "
                     "new Iteration.");
             }
-            if (!manyIterations)
-            {
-                base_iterator->get().seen_iterations[key] = during.step_count;
-            }
+            base_iterator->get().seen_iterations.record(
+                key, during.step_count, manyIterations);
             during.iteration_idx = key;
         },
         [&](detail::CurrentStep::AtTheEdge where_am_i)
             -> detail::CurrentStep::During_t {
-            if (!manyIterations)
-            {
-                base_iterator->get().seen_iterations[key] = 0;
-            }
+            base_iterator->get().seen_iterations.record(key, 0, manyIterations);
             switch (where_am_i)
             {
             case detail::CurrentStep::AtTheEdge::Begin:

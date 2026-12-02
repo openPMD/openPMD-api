@@ -240,11 +240,21 @@ class StatefulIterator
          */
         std::optional<internal::ParsePreference> parsePreference;
         /*
-         * Store which Iterations we already saw and in which IO step we did.
-         * Currently used for eliminating repetitions when (e.g. due to
-         * checkpoint-restart workflows) Iterations repeat in different steps.
+         * Bookkeeping for Iterations that were already processed. The two
+         * representations are mutually exclusive and selected by the
+         * `many_iterations` flag that every accessor requires, so that no call
+         * site can accidentally use the representation that does not match the
+         * Series configuration:
          *
-         * Possible future uses:
+         * - Default mode: `seen` maps Iteration indices to the IO step in
+         *   which they were seen. Used for eliminating repetitions when (e.g.
+         *   due to checkpoint-restart workflows) Iterations repeat in
+         *   different steps.
+         * - `many_iterations` mode: `seen` stays empty to keep memory bounded.
+         *   Only the highest index seen so far is remembered in `last_seen`
+         *   and Iterations are required to be strictly increasing.
+         *
+         * Possible future uses of `seen`:
          *
          * 1. Support jumping back to a previous step in order to reopen an
          *    Iteration previously seen. (Would require reopening files in
@@ -253,19 +263,36 @@ class StatefulIterator
          *    eliminating the earlier instances of repeated Iterations (instead
          *    of the later instances as is done now).
          */
-        std::unordered_map<iteration_index_t, step_index> seen_iterations;
+        struct SeenIterations
+        {
+            std::unordered_map<iteration_index_t, step_index> seen;
+            std::optional<iteration_index_t> last_seen;
 
-        /*
-         * In `many_iterations` mode, seen_iterations is not populated in order
-         * to keep memory bounded. Instead, only the highest index seen so far
-         * is remembered and Iterations are required to be strictly increasing.
-         */
-        std::optional<iteration_index_t> m_lastSeenIteration;
-        // @TODO current use of the two above fields is fickle, and depends on
-        // hundreds of small if conditions for the `many_iterations` mode. could
-        // we instead encapsulate them both in a shared struct and access the
-        // values indirectly through methods that require passing a boolean flag
-        // `many_iterations`?
+            /*
+             * Process a batch of Iteration indices. Default mode: drop indices
+             * already present in `seen` and remember the rest with `step`.
+             * `many_iterations` mode: verify strictly increasing order and
+             * update `last_seen`.
+             */
+            void track(
+                std::vector<iteration_index_t> &indexes,
+                step_index step,
+                bool many_iterations);
+
+            /*
+             * Record a single Iteration index. Used by the write path.
+             */
+            void record(
+                iteration_index_t index, step_index step, bool many_iterations);
+
+            /*
+             * Only meaningful in `many_iterations` mode. Returns nullopt in
+             * default mode.
+             */
+            std::optional<iteration_index_t>
+            lastSeen(bool many_iterations) const;
+        };
+        SeenIterations seen_iterations;
 
         /*
          * This returns the current value of `During_t::iteration_idx` if that
