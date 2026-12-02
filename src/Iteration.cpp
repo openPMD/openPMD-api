@@ -118,7 +118,7 @@ using iterator_t = Container<Iteration, Iteration::IterationIndex_t>::iterator;
 
 Iteration &Iteration::close(bool _flush)
 {
-    if (get().m_erased)
+    if (stale())
     {
         throw error::WrongAPIUsage(
             "[Iteration::close] This Iteration handle (index " +
@@ -182,7 +182,7 @@ Iteration &Iteration::close(bool _flush)
 
 Iteration &Iteration::open()
 {
-    if (get().m_erased)
+    if (stale())
     {
         throw error::WrongAPIUsage(
             "[Iteration::open] This Iteration handle (index " +

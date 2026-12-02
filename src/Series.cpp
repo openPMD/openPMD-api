@@ -1762,10 +1762,10 @@ void Series::readFileBased(
      * When lazily re-reading one Iteration that was previously discovered,
      * use the cached file name instead of scanning the whole directory again.
      */
-    bool const useCachedDiscovery =
-        read_only_this_single_iteration.has_value() &&
-        !series.m_fileBasedIterationOrder.empty();
-    if (useCachedDiscovery)
+    if (bool const useCachedDiscovery =
+            read_only_this_single_iteration.has_value() &&
+            !series.m_fileBasedIterationOrder.empty();
+        useCachedDiscovery)
     {
         auto const index = *read_only_this_single_iteration;
         if (series.m_iterationFilenames.find(index) ==
@@ -1785,6 +1785,17 @@ void Series::readFileBased(
         return;
     }
 
+    /*
+     * In linear read mode, only remember the discovered Iteration indices and
+     * materialize Iteration objects on demand. This keeps the number of
+     * frontend Iterations proportional to the currently open ones instead of
+     * the total number of files.
+     * Limits: the directory is still scanned in full below, and the index
+     * list plus m_iterationFilenames remain O(number of Iterations). Hence
+     * series.iterations no longer contains all Iterations in this mode.
+     * User-facing: enumerate via Series::snapshots() instead of iterating
+     * series.iterations directly, whose contents are only partial here.
+     */
     bool const lazyDiscovery = series.m_parseLazily &&
         !read_only_this_single_iteration.has_value() &&
         IOHandler()->m_frontendAccess == Access::READ_LINEAR;
@@ -2756,6 +2767,7 @@ Series::iterations_iterator Series::eraseIteration(iterations_iterator it)
     // Memory-only erase: deliberately bypass Container::erase, which would
     // enqueue a DELETE_PATH operation and delete data from the backend.
     auto next = iterations.container().erase(it);
+    // TODO: This is fickle. Can we run deregister synchronously in general?
     // Writable::~Writable() enqueues a DEREGISTER task that carries the
     // Writable's address. Drain it now, before the calling code can allocate a
     // new Iteration that might reuse that address.
