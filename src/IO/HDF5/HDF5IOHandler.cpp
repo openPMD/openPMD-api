@@ -442,8 +442,8 @@ void HDF5IOHandlerImpl::createPath(
 
         /* Open H5Object to write into */
         Writable *position;
-        if (writable->parent)
-            position = writable->parent;
+        if (writable->parent())
+            position = writable->parent();
         else
             position = writable; /* root does not have a parent but might still
                                     have to be written */
@@ -938,7 +938,7 @@ void HDF5IOHandlerImpl::createDataset(
         writable->abstractFilePosition.reset();
         /* Open H5Object to write into */
         File file{};
-        if (auto opt = getFile(writable->parent); opt.has_value())
+        if (auto opt = getFile(writable->parent()); opt.has_value())
         {
             file = opt.value();
         }
@@ -1388,7 +1388,7 @@ void HDF5IOHandlerImpl::openPath(
     Writable *writable, Parameter<Operation::OPEN_PATH> const &parameters)
 {
     File file =
-        requireFile("openPath", writable->parent, /* checkParent = */ false);
+        requireFile("openPath", writable->parent(), /* checkParent = */ false);
     hid_t node_id, path_id;
 
     hid_t gapl = H5Pcreate(H5P_GROUP_ACCESS);
@@ -1410,7 +1410,7 @@ void HDF5IOHandlerImpl::openPath(
     });
 
     node_id = H5Gopen(
-        file.id, concrete_h5_file_position(writable->parent).c_str(), gapl);
+        file.id, concrete_h5_file_position(writable->parent()).c_str(), gapl);
     if (node_id < 0)
     {
         throw error::ReadError(
@@ -1471,7 +1471,7 @@ void HDF5IOHandlerImpl::openPath(
 void HDF5IOHandlerImpl::openDataset(
     Writable *writable, Parameter<Operation::OPEN_DATASET> &parameters)
 {
-    std::optional<File> fileOpt = getFile(writable->parent);
+    std::optional<File> fileOpt = getFile(writable->parent());
     if (!fileOpt.has_value())
     {
         throw error::Internal(
@@ -1500,7 +1500,7 @@ void HDF5IOHandlerImpl::openDataset(
     });
 
     node_id = H5Gopen(
-        file.id, concrete_h5_file_position(writable->parent).c_str(), gapl);
+        file.id, concrete_h5_file_position(writable->parent()).c_str(), gapl);
     if (node_id < 0)
     {
         throw error::ReadError(
@@ -1782,7 +1782,7 @@ void HDF5IOHandlerImpl::deletePath(
             requireFile("deletePath", writable, /* checkParent = */ true);
         hid_t node_id = H5Gopen(
             file.id,
-            concrete_h5_file_position(writable->parent).c_str(),
+            concrete_h5_file_position(writable->parent()).c_str(),
             H5P_DEFAULT);
         VERIFY(
             node_id >= 0,
@@ -1840,7 +1840,7 @@ void HDF5IOHandlerImpl::deleteDataset(
             requireFile("deleteDataset", writable, /* checkParent = */ true);
         hid_t node_id = H5Gopen(
             file.id,
-            concrete_h5_file_position(writable->parent).c_str(),
+            concrete_h5_file_position(writable->parent()).c_str(),
             H5P_DEFAULT);
         VERIFY(
             node_id >= 0,
@@ -2103,7 +2103,7 @@ void HDF5IOHandlerImpl::writeAttribute(
             "possible.");
 
     auto res = getFile(writable);
-    File file = res ? res.value() : getFile(writable->parent).value();
+    File file = res ? res.value() : getFile(writable->parent()).value();
     hid_t node_id, attribute_id;
     herr_t status = 0;
 
@@ -3537,7 +3537,7 @@ auto HDF5IOHandlerImpl::requireFile(
     {
         if (checkParent)
         {
-            fileOpt = getFile(w->parent);
+            fileOpt = getFile(w->parent());
             if (!fileOpt.has_value())
             {
 

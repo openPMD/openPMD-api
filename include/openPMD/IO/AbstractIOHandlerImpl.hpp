@@ -208,7 +208,7 @@ public:
     /** Open an existing dataset and determine its datatype and extent.
      *
      * The opened dataset should be located in a group below the group of the
-     * Writables parent writable->parent. The opened datasets name should be
+     * Writable's parent. The opened datasets name should be
      * parameters.name. This name should not start or end with a slash ("/").
      * The opened datasets datatype should be stored in *(parameters.dtype).
      * The opened datasets extent should be stored in *(parameters.extent).

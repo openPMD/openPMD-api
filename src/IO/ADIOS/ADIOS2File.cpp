@@ -1400,7 +1400,7 @@ void ADIOS2File::markActive(Writable *writable)
                     /* separator = */ "/",
                     /* allowModification = */ true);
                 m_pathsMarkedAsActive.emplace(writable);
-                writable = writable->parent;
+                writable = writable->parent();
             } while (writable &&
                      m_pathsMarkedAsActive.find(writable) ==
                          m_pathsMarkedAsActive.end());

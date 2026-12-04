@@ -214,6 +214,13 @@ Attributable::lockOwner(Writable const &writable)
     return owner;
 }
 
+bool Attributable::isSeriesNode(
+    std::shared_ptr<internal::SharedAttributableData> const &node)
+{
+    return dynamic_cast<internal::SeriesData *>(
+               node->m_writable.attributable) != nullptr;
+}
+
 std::vector<std::shared_ptr<internal::SharedAttributableData>>
 Attributable::chainToRoot() const
 {
@@ -222,14 +229,19 @@ Attributable::chainToRoot() const
     while (true)
     {
         chain.push_back(node);
-        if (!node->m_writable.parent)
-        {
-            return chain;
-        }
         auto parent = node->m_writable.m_weakParent.lock();
         if (!parent)
         {
-            throwDetachedHandle();
+            /*
+             * A valid hierarchy terminates at the Series. A node without a
+             * parent that is not the Series has been detached (e.g. its
+             * Iteration was erased).
+             */
+            if (!isSeriesNode(node))
+            {
+                throwDetachedHandle();
+            }
+            return chain;
         }
         node = std::move(parent);
     }
@@ -238,12 +250,16 @@ Attributable::chainToRoot() const
 void Attributable::throwIfDetached() const
 {
     auto node = lockOwner(writable());
-    while (node->m_writable.parent)
+    while (true)
     {
         auto parent = node->m_writable.m_weakParent.lock();
         if (!parent)
         {
-            throwDetachedHandle();
+            if (!isSeriesNode(node))
+            {
+                throwDetachedHandle();
+            }
+            return;
         }
         node = std::move(parent);
     }
@@ -258,16 +274,16 @@ void Attributable::setDirtyRecursive(bool dirty_in)
         return;
     }
     auto node = lockOwner(w);
-    while (node->m_writable.parent)
+    while (true)
     {
         auto parent = node->m_writable.m_weakParent.lock();
         if (!parent)
         {
-            throwDetachedHandle();
+            return;
         }
         if (parent->m_writable.dirtyRecursive)
         {
-            break;
+            return;
         }
         parent->m_writable.dirtyRecursive = true;
         node = std::move(parent);

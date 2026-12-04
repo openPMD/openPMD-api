@@ -43,6 +43,12 @@ Writable::Writable(internal::AttributableData *a)
     : attributable{a}, m_id{nextWritableId()}
 {}
 
+Writable *Writable::parent() const
+{
+    auto parent = m_weakParent.lock();
+    return parent ? &parent->m_writable : nullptr;
+}
+
 Writable::~Writable()
 {
     if (!IOHandler)
@@ -60,7 +66,7 @@ Writable::~Writable()
      * identifies this Writable solely by its stable id.
      */
     (*optional)->enqueue(
-        IOTask(this, Parameter<Operation::DEREGISTER>(parent, this->id())));
+        IOTask(this, Parameter<Operation::DEREGISTER>(parent(), this->id())));
 }
 
 template <bool flush_entire_series>

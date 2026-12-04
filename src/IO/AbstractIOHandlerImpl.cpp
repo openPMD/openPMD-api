@@ -169,7 +169,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                     i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] CREATE_FILE: ",
@@ -182,7 +182,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                     i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] CHECK_FILE: ",
@@ -195,7 +195,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                     i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] CREATE_PATH: ",
@@ -209,7 +209,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                         i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] CREATE_DATASET: ",
@@ -225,7 +225,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                         i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] EXTEND_DATASET");
@@ -237,7 +237,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                     i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] OPEN_FILE: ",
@@ -249,7 +249,11 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                 auto &parameter = deref_dynamic_cast<Parameter<O::CLOSE_FILE>>(
                     i.parameter.get());
                 writeToStderr(
-                    "[", i.writable->parent, "->", i.writable, "] CLOSE_FILE");
+                    "[",
+                    i.writable->parent(),
+                    "->",
+                    i.writable,
+                    "] CLOSE_FILE");
                 closeFile(i.writable, parameter);
                 break;
             }
@@ -258,7 +262,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                     i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] OPEN_PATH: ",
@@ -270,7 +274,11 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                 auto &parameter = deref_dynamic_cast<Parameter<O::CLOSE_PATH>>(
                     i.parameter.get());
                 writeToStderr(
-                    "[", i.writable->parent, "->", i.writable, "] CLOSE_PATH");
+                    "[",
+                    i.writable->parent(),
+                    "->",
+                    i.writable,
+                    "] CLOSE_PATH");
                 closePath(i.writable, parameter);
                 break;
             }
@@ -280,7 +288,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                         i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] OPEN_DATASET: ",
@@ -292,7 +300,11 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                 auto &parameter = deref_dynamic_cast<Parameter<O::DELETE_FILE>>(
                     i.parameter.get());
                 writeToStderr(
-                    "[", i.writable->parent, "->", i.writable, "] DELETE_FILE");
+                    "[",
+                    i.writable->parent(),
+                    "->",
+                    i.writable,
+                    "] DELETE_FILE");
                 deleteFile(i.writable, parameter);
                 break;
             }
@@ -301,7 +313,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                     i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] DELETE_PATH: ",
@@ -315,7 +327,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                         i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] DELETE_DATASET: ",
@@ -327,7 +339,11 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                 auto &parameter = deref_dynamic_cast<Parameter<O::DELETE_ATT>>(
                     i.parameter.get());
                 writeToStderr(
-                    "[", i.writable->parent, "->", i.writable, "] DELETE_ATT");
+                    "[",
+                    i.writable->parent(),
+                    "->",
+                    i.writable,
+                    "] DELETE_ATT");
                 deleteAttribute(i.writable, parameter);
                 break;
             }
@@ -337,7 +353,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                         i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] WRITE_DATASET, offset=",
@@ -352,7 +368,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                     i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] WRITE_ATT: (",
@@ -368,7 +384,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                         i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] READ_DATASET, offset=",
@@ -384,7 +400,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                         i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] GET_BUFFER_VIEW");
@@ -396,7 +412,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                     i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] READ_ATT: ",
@@ -410,7 +426,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                         i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] READ_ATT_ALLSTEPS: ",
@@ -422,7 +438,11 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                 auto &parameter = deref_dynamic_cast<Parameter<O::LIST_PATHS>>(
                     i.parameter.get());
                 writeToStderr(
-                    "[", i.writable->parent, "->", i.writable, "] LIST_PATHS");
+                    "[",
+                    i.writable->parent(),
+                    "->",
+                    i.writable,
+                    "] LIST_PATHS");
                 listPaths(i.writable, parameter);
                 break;
             }
@@ -432,7 +452,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                         i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] LIST_DATASETS");
@@ -443,7 +463,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                 auto &parameter = deref_dynamic_cast<Parameter<O::LIST_ATTS>>(
                     i.parameter.get());
                 writeToStderr(
-                    "[", i.writable->parent, "->", i.writable, "] LIST_ATTS");
+                    "[", i.writable->parent(), "->", i.writable, "] LIST_ATTS");
                 listAttributes(i.writable, parameter);
                 break;
             }
@@ -452,7 +472,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                     i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] ADVANCE ",
@@ -491,7 +511,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                         i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] AVAILABLE_CHUNKS");
@@ -514,7 +534,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                 auto &parameter =
                     deref_dynamic_cast<Parameter<O::TOUCH>>(i.parameter.get());
                 writeToStderr(
-                    "[", i.writable->parent, "->", i.writable, "] TOUCH");
+                    "[", i.writable->parent(), "->", i.writable, "] TOUCH");
                 touch(i.writable, parameter);
                 break;
             }
@@ -523,7 +543,7 @@ std::future<void> AbstractIOHandlerImpl::flush(FlushLevel l)
                     i.parameter.get());
                 writeToStderr(
                     "[",
-                    i.writable->parent,
+                    i.writable->parent(),
                     "->",
                     i.writable,
                     "] SET_WRITTEN ",

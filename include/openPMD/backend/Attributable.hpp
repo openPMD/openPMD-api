@@ -572,18 +572,17 @@ OPENPMD_protected
         }
         return &*opt->value();
     }
-    Writable *&parent()
+    Writable *parent()
     {
-        return writable().parent;
+        return writable().parent();
     }
     Writable const *parent() const
     {
-        return writable().parent;
+        return writable().parent();
     }
-    /** Establish both the raw and the weak parent link. */
+    /** Establish the weak parent link. */
     void setParentLink(Writable &w)
     {
-        writable().parent = &w;
         writable().m_weakParent = w.m_weakOwner;
     }
     Writable &writable()
@@ -705,6 +704,14 @@ private:
      */
     static std::shared_ptr<internal::SharedAttributableData>
     lockOwner(Writable const &);
+
+    /**
+     * Whether the given shared data object is the Series at the root of the
+     * hierarchy. Used to distinguish a valid root from a detached node that
+     * no longer has a weak parent link.
+     */
+    static bool
+    isSeriesNode(std::shared_ptr<internal::SharedAttributableData> const &);
 
     /**
      * Walk from this object to the Series via the weak parent links.

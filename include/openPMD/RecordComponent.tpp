@@ -122,7 +122,7 @@ RecordComponent::storeChunk(Offset o, Extent e, F &&createBuffer)
         // restriction
         // TODO: Add some form of collective ::commitDefinitions() call to
         // RecordComponents to be called by users before the Span API
-        if (!writable().parent || !writable().parent->written)
+        if (!writable().parent() || !writable().parent()->written)
         {
             /*
              * The openPMD backend might not yet know about this dataset.

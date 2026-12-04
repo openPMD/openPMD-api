@@ -933,7 +933,7 @@ void Iteration::linkHierarchy(Writable &w)
     Attributable::linkHierarchy(w);
     meshes.linkHierarchy(this->writable());
     particles.linkHierarchy(this->writable());
-    get().m_perIterationData.m_rankTableAttributable.linkHierarchy(*w.parent);
+    get().m_perIterationData.m_rankTableAttributable.linkHierarchy(*w.parent());
 }
 
 void Iteration::runDeferredParseAccess()

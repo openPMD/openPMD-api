@@ -4012,7 +4012,7 @@ namespace debug
                 while (current)
                 {
                     ++indent;
-                    current = current->parent;
+                    current = current->parent();
                 }
             }
             auto make_indent = [&]() {

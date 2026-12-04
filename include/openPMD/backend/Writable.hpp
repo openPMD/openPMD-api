@@ -135,6 +135,15 @@ public:
         return m_id;
     }
 
+    /** Parent Writable, or nullptr if this is the root (Series) or detached.
+     *
+     * The parent link is stored as a weak pointer only. Callers must not
+     * assume that the returned pointer keeps the parent alive; it is valid as
+     * long as the hierarchy is alive, which is the only situation in which the
+     * backends and hierarchy traversal operate on it.
+     */
+    Writable *parent() const;
+
     /** Flush the corresponding Series object
      *
      * Writable connects all objects of an openPMD series through a linked list
@@ -172,15 +181,13 @@ OPENPMD_private
      * (See SharedAttributableData)
      */
     internal::AttributableData *attributable = nullptr;
-    Writable *parent = nullptr;
     /*
-     * Weak equivalents of the raw hierarchy links above.
+     * Weak hierarchy links.
      *
-     * The raw pointers are kept for the backends, which only ever operate on
-     * live, flushed hierarchies. The weak links are used by frontend code to
-     * navigate the hierarchy without dereferencing a parent that might already
-     * have been destroyed (e.g. after its Iteration was erased in a linear
-     * access mode).
+     * The former raw parent pointer has been removed: it was a second source
+     * of truth that could diverge from the weak link. parent() derives the raw
+     * pointer on demand. The weak owner link identifies the shared data object
+     * that contains this Writable, so children can link to it safely.
      */
     std::weak_ptr<internal::SharedAttributableData> m_weakOwner;
     std::weak_ptr<internal::SharedAttributableData> m_weakParent;

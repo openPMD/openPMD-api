@@ -710,7 +710,7 @@ https://openpmd-api.readthedocs.io/en/latest/usage/concepts.html#iteration-and-s
 void ADIOS2IOHandlerImpl::createFile(
     Writable *writable, Parameter<Operation::CREATE_FILE> const &parameters)
 {
-    if (writable->parent)
+    if (writable->parent())
     {
         throw std::runtime_error(
             "CREATE_FILE only allowed for root-level objects");
@@ -1094,7 +1094,7 @@ void ADIOS2IOHandlerImpl::openFile(
             "Supplied directory is not valid: " + m_handler->directory);
     }
 
-    if (writable->parent)
+    if (writable->parent())
     {
         throw std::runtime_error(
             "OPEN_FILE only allowed for root-level objects");
@@ -1186,7 +1186,7 @@ void ADIOS2IOHandlerImpl::openPath(
     /* Sanitize path */
     auto &file = refreshFileFromParent(writable, /* preferParentFile = */ true);
     std::string prefix =
-        filePositionToString(*setAndGetFilePosition(writable->parent));
+        filePositionToString(*setAndGetFilePosition(writable->parent()));
     std::string suffix = auxiliary::removeSlashes(parameters.path);
     std::string infix =
         suffix.empty() || auxiliary::ends_with(prefix, '/') ? "" : "/";
