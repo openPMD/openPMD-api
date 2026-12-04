@@ -114,7 +114,7 @@ class Writable final
     friend class internal::ScientificDefaults;
 
 private:
-    Writable(internal::AttributableData *);
+    Writable();
 
 public:
     ~Writable();
@@ -143,6 +143,13 @@ public:
      * backends and hierarchy traversal operate on it.
      */
     Writable *parent() const;
+
+    /** Locked owner of this Writable.
+     *
+     * m_weakOwner is the single source of truth for the owning data object;
+     * this accessor locks it so callers keep the owner alive while using it.
+     */
+    std::shared_ptr<internal::AttributableData> attributable() const;
 
     /** Flush the corresponding Series object
      *
@@ -176,21 +183,16 @@ OPENPMD_private
     std::shared_ptr<std::optional<std::unique_ptr<AbstractIOHandler>>>
         IOHandler = nullptr;
     /*
-     * Link to the containing Attributable.
-     * If multiple Attributables share the same Writable, then the creating one.
-     * (See SharedAttributableData)
-     */
-    internal::AttributableData *attributable = nullptr;
-    /*
      * Weak hierarchy links.
      *
-     * The former raw parent pointer has been removed: it was a second source
-     * of truth that could diverge from the weak link. parent() derives the raw
-     * pointer on demand. The weak owner link identifies the shared data object
-     * that contains this Writable, so children can link to it safely.
+     * The former raw parent and owner pointers have been removed: they were
+     * second sources of truth that could diverge from the weak links.
+     * m_weakOwner points at the AttributableData wrapper that owns this
+     * Writable, so it carries both the shared data object and its derived
+     * type. parent() derives the raw parent pointer on demand.
      */
-    std::weak_ptr<internal::SharedAttributableData> m_weakOwner;
-    std::weak_ptr<internal::SharedAttributableData> m_weakParent;
+    std::weak_ptr<internal::AttributableData> m_weakOwner;
+    std::weak_ptr<internal::AttributableData> m_weakParent;
 
     /** Tracks if there are unwritten changes for this specific Writable.
      *

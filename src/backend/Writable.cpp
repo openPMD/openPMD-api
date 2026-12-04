@@ -39,14 +39,25 @@ namespace
     }
 } // namespace
 
-Writable::Writable(internal::AttributableData *a)
-    : attributable{a}, m_id{nextWritableId()}
+Writable::Writable() : m_id{nextWritableId()}
 {}
 
 Writable *Writable::parent() const
 {
     auto parent = m_weakParent.lock();
-    return parent ? &parent->m_writable : nullptr;
+    return parent ? &(*parent)->m_writable : nullptr;
+}
+
+std::shared_ptr<internal::AttributableData> Writable::attributable() const
+{
+    auto owner = m_weakOwner.lock();
+    if (!owner)
+    {
+        throw error::Internal(
+            "[Writable] Internal error: Writable has no owning "
+            "AttributableData.");
+    }
+    return owner;
 }
 
 Writable::~Writable()
@@ -86,7 +97,7 @@ void Writable::seriesFlush(
     internal::FlushParams const &flushParams, bool flush_io_handler)
 {
     Attributable impl;
-    impl.setData({attributable, [](auto const *) {}});
+    impl.setData(attributable());
     auto [iteration_internal, series_internal] = impl.containingIteration();
     if (iteration_internal)
     {
