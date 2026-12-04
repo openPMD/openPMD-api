@@ -148,6 +148,13 @@ namespace internal
          * Otherwise empty.
          */
         std::optional<DeferredParseAccess> m_deferredParseAccess{};
+
+        /**
+         * Set to true once this Iteration has been erased from its Series in
+         * order to reclaim memory in linear workflows. All handles that still
+         * refer to this Iteration share this flag and are stale from then on.
+         */
+        bool m_erased = false;
     };
 } // namespace internal
 

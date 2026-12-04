@@ -87,14 +87,6 @@ namespace internal
          * The attributes defined by this Attributable.
          */
         A_MAP m_attributes;
-
-        /**
-         * Set once the containing Iteration has been erased from its Series in
-         * a linear access mode. Shared by all aliases of this data, so that
-         * surviving handles can detect that they are detached without walking
-         * the (possibly already destroyed) parent chain.
-         */
-        bool m_detached = false;
     };
 
     /*
@@ -134,16 +126,6 @@ namespace internal
         // Make copies explicit, only to be used under the conditions described
         // above
         void cloneFrom(AttributableData const &other);
-
-        /** The shared object holding the Writable and attributes. */
-        inline SharedAttributableData &sharedData()
-        {
-            return **this;
-        }
-        inline SharedAttributableData const &sharedData() const
-        {
-            return **this;
-        }
 
         template <typename T>
         T asInternalCopyOf()

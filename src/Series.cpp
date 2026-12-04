@@ -2762,7 +2762,14 @@ Series::iterations_iterator Series::eraseIteration(iterations_iterator it)
         return it;
     }
     // Mark all handles that share this Iteration's data as stale.
-    it->second.get().sharedData().m_detached = true;
+    it->second.get().m_erased = true;
+    /*
+     * Sever the weak parent link. Handles to the Iteration and its descendants
+     * that are kept alive by user code then fail to navigate up to the Series,
+     * even if they keep the intermediate hierarchy nodes alive. The raw parent
+     * link is left in place for the backends and for verbose logging.
+     */
+    it->second.writable().m_weakParent.reset();
     // Memory-only erase: deliberately bypass Container::erase, which would
     // enqueue a DELETE_PATH operation and delete data from the backend.
     auto next = iterations.container().erase(it);

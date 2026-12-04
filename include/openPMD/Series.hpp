@@ -1002,11 +1002,12 @@ OPENPMD_private
      *
      * The Iteration is *not* deleted from the backend (no DELETE_PATH is
      * issued). Handles that still refer to it, as well as handles to any of its
-     * descendants, are invalidated. Operations that need to navigate the
-     * hierarchy then throw error::WrongAPIUsage instead of dereferencing a
-     * detached parent. The deferred DEREGISTER task enqueued when the Writable
-     * is destroyed carries the Writable's stable id, so reuse of its memory
-     * address cannot confuse it.
+     * descendants, are invalidated: the Iteration's weak parent link is
+     * severed, so operations that need to navigate the hierarchy throw
+     * error::WrongAPIUsage instead of dereferencing a detached parent. The
+     * deferred DEREGISTER task enqueued when the Writable is destroyed carries
+     * the Writable's stable id, so reuse of its memory address cannot confuse
+     * it.
      *
      * @return iterator following the erased element.
      */

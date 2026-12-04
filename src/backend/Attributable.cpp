@@ -221,10 +221,6 @@ Attributable::chainToRoot() const
     auto node = lockOwner(writable());
     while (true)
     {
-        if (node->m_detached)
-        {
-            throwDetachedHandle();
-        }
         chain.push_back(node);
         if (!node->m_writable.parent)
         {
@@ -250,10 +246,6 @@ void Attributable::setDirtyRecursive(bool dirty_in)
     auto node = lockOwner(w);
     while (node->m_writable.parent)
     {
-        if (node->m_detached)
-        {
-            throwDetachedHandle();
-        }
         auto parent = node->m_writable.m_weakParent.lock();
         if (!parent)
         {
@@ -261,10 +253,6 @@ void Attributable::setDirtyRecursive(bool dirty_in)
         }
         parent->m_writable.dirtyRecursive = true;
         node = std::move(parent);
-    }
-    if (node->m_detached)
-    {
-        throwDetachedHandle();
     }
 }
 
