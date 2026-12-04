@@ -432,12 +432,11 @@ void stale_child_handles_linear(std::string const &ext)
         }
         for (auto &mesh : heldMeshes)
         {
-            REQUIRE_THROWS_AS(mesh.retrieveSeries(), error::WrongAPIUsage);
-            REQUIRE_THROWS_AS(mesh.touch(), error::WrongAPIUsage);
+            REQUIRE_THROWS_AS(mesh.seriesFlush(), error::WrongAPIUsage);
         }
         for (auto &component : heldComponents)
         {
-            REQUIRE_THROWS_AS(component.touch(), error::WrongAPIUsage);
+            REQUIRE_THROWS_AS(component.seriesFlush(), error::WrongAPIUsage);
             REQUIRE_THROWS_AS(
                 component.loadChunk<int>({0}, {4}), error::WrongAPIUsage);
         }
@@ -459,7 +458,7 @@ void stale_child_handles_linear(std::string const &ext)
         REQUIRE(read.iterations.empty());
         for (auto &component : heldComponents)
         {
-            REQUIRE_THROWS_AS(component.touch(), error::WrongAPIUsage);
+            REQUIRE_THROWS_AS(component.seriesFlush(), error::WrongAPIUsage);
             REQUIRE_THROWS_AS(
                 component.loadChunk<int>({0}, {4}), error::WrongAPIUsage);
         }

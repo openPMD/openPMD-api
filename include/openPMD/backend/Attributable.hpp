@@ -653,7 +653,7 @@ OPENPMD_protected
         w.dirtySelf = dirty_in;
         setDirtyRecursive(dirty_in);
     }
-    /* O(depth) if dirty_in is true, else O(1).
+    /* Amortized O(1) if dirty_in is true, else O(1).
      *
      * Must be used carefully with `dirty_in == false` since it is assumed that
      * all children are not dirty.
@@ -661,14 +661,18 @@ OPENPMD_protected
      * Invariant of dirtyRecursive:
      *   this->dirtyRecursive implies parent->dirtyRecursive.
      *
-     * If dirty_in is true: mark this object and every ancestor dirty. The walk
-     * validates each weak parent link, so an object whose containing Iteration
-     * has already been erased throws error::WrongAPIUsage instead of
-     * dereferencing a destroyed parent.
+     * Hence:
      *
-     * If dirty_in is false: Only sets `this` to `dirtyRecursive == false`.
+     * * If dirty_in is true: This needs only go up far enough until a parent is
+     *   found that itself is dirtyRecursive.
+     * * If dirty_in is false: Only sets `this` to `dirtyRecursive == false`.
      *   The caller must ensure that the invariant holds (e.g. clearing
      *   everything during flushing or reading logic).
+     *
+     * The walk validates each weak parent link, so it never dereferences a
+     * destroyed parent. Because it can stop at an already-dirty ancestor
+     * before reaching a detached Iteration, callers that enqueue I/O must use
+     * throwIfDetached() or a checked hierarchy traversal instead.
      */
     void setDirtyRecursive(bool dirty_in);
     bool written() const
@@ -710,6 +714,14 @@ private:
      */
     std::vector<std::shared_ptr<internal::SharedAttributableData>>
     chainToRoot() const;
+
+    /**
+     * Walk to the Series via the weak parent links without allocating and throw
+     * error::WrongAPIUsage if the object has been detached (e.g. because its
+     * Iteration was erased). Used by operations that enqueue I/O and must not
+     * silently act on a stale object.
+     */
+    void throwIfDetached() const;
 
     /**
      * @brief Link with parent.

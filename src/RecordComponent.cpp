@@ -53,6 +53,13 @@ namespace internal
     {
         Attributable a;
         a.setData(std::shared_ptr<AttributableData>{this, [](auto const &) {}});
+        /*
+         * This check must not be coupled to setDirtyRecursive(): the dirty
+         * propagation may stop at an already-dirty ancestor before reaching a
+         * detached Iteration. Chunk I/O on a stale handle must fail instead of
+         * silently enqueueing work that will never be flushed.
+         */
+        a.throwIfDetached();
 // this check can be too costly in some setups
 #if openPMD_USE_INVASIVE_TESTS
 
