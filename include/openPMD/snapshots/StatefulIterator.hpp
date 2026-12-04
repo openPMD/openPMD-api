@@ -265,9 +265,11 @@ class StatefulIterator
          */
         struct SeenIterations
         {
+        private:
             std::unordered_map<iteration_index_t, step_index> seen;
             std::optional<iteration_index_t> last_seen;
 
+        public:
             /*
              * Process a batch of Iteration indices. Default mode: drop indices
              * already present in `seen` and remember the rest with `step`.
