@@ -247,24 +247,6 @@ Attributable::chainToRoot() const
     }
 }
 
-void Attributable::throwIfDetached() const
-{
-    auto node = lockOwner(writable());
-    while (true)
-    {
-        auto parent = node->m_writable.m_weakParent.lock();
-        if (!parent)
-        {
-            if (!isSeriesNode(node))
-            {
-                throwDetachedHandle();
-            }
-            return;
-        }
-        node = std::move(parent);
-    }
-}
-
 void Attributable::setDirtyRecursive(bool dirty_in)
 {
     auto &w = writable();

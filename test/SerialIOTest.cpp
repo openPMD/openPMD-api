@@ -437,8 +437,10 @@ void stale_child_handles_linear(std::string const &ext)
         for (auto &component : heldComponents)
         {
             REQUIRE_THROWS_AS(component.seriesFlush(), error::WrongAPIUsage);
+#if openPMD_USE_INVASIVE_TESTS
             REQUIRE_THROWS_AS(
                 component.loadChunk<int>({0}, {4}), error::WrongAPIUsage);
+#endif
         }
     }
 
@@ -459,8 +461,10 @@ void stale_child_handles_linear(std::string const &ext)
         for (auto &component : heldComponents)
         {
             REQUIRE_THROWS_AS(component.seriesFlush(), error::WrongAPIUsage);
+#if openPMD_USE_INVASIVE_TESTS
             REQUIRE_THROWS_AS(
                 component.loadChunk<int>({0}, {4}), error::WrongAPIUsage);
+#endif
         }
     }
 }

@@ -671,7 +671,7 @@ OPENPMD_protected
      * The walk validates each weak parent link, so it never dereferences a
      * destroyed parent. Because it can stop at an already-dirty ancestor
      * before reaching a detached Iteration, callers that enqueue I/O must use
-     * throwIfDetached() or a checked hierarchy traversal instead.
+     * a checked hierarchy traversal (e.g. containingIteration()) instead.
      */
     void setDirtyRecursive(bool dirty_in);
     bool written() const
@@ -721,14 +721,6 @@ private:
      */
     std::vector<std::shared_ptr<internal::SharedAttributableData>>
     chainToRoot() const;
-
-    /**
-     * Walk to the Series via the weak parent links without allocating and throw
-     * error::WrongAPIUsage if the object has been detached (e.g. because its
-     * Iteration was erased). Used by operations that enqueue I/O and must not
-     * silently act on a stale object.
-     */
-    void throwIfDetached() const;
 
     /**
      * @brief Link with parent.
