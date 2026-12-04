@@ -1001,11 +1001,9 @@ OPENPMD_private
      * reclaim memory in linear workflows.
      *
      * The Iteration is *not* deleted from the backend (no DELETE_PATH is
-     * issued). Handles that still refer to it are marked stale. Pending
-     * DEREGISTER tasks are flushed promptly so that backend bookkeeping is
-     * reclaimed. This is not required for correctness: the deferred DEREGISTER
-     * task identifies the Writable by a stable id, so reuse of the Writable's
-     * memory address cannot confuse it.
+     * issued). Handles that still refer to it are marked stale. The deferred
+     * DEREGISTER task enqueued when the Writable is destroyed carries the
+     * Writable's stable id, so reuse of its memory address cannot confuse it.
      *
      * @return iterator following the erased element.
      */

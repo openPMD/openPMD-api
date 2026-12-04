@@ -28,7 +28,7 @@ If an iteration is not closed until the beginning of the next iteration, it will
 Once the iterator advances past a closed iteration, that iteration is erased from the Series to keep memory bounded.
 This happens for both explicitly and implicitly closed iterations; retained handles to an erased iteration become stale.
 
-Note that a closed iteration can in general not be reopened. Limited support for reopening closed Iterations in ``READ_LINEAR`` is available under the condition that the Series is neither a stream nor that it uses ADIOS2 steps. In a stream, Iterations may be dropped by the writer once the reader has finished reading from it.
+Note that a closed iteration can in general not be reopened. Limited support for revisiting closed Iterations in ``READ_LINEAR`` is available under the condition that the Series is neither a stream nor that it uses ADIOS2 steps. Revisit them by re-acquiring them via ``Series::snapshots()``/``Series::iterations``; retained handles to an erased Iteration are stale and cannot be reopened. In a stream, Iterations may be dropped by the writer once the reader has finished reading from it.
 
 .. literalinclude:: 10_streaming_read.cpp
    :language: cpp
@@ -45,7 +45,7 @@ If an iteration is not closed until the beginning of the next iteration, it will
 Once the iterator advances past a closed iteration, that iteration is erased from the Series to keep memory bounded.
 This happens for both explicitly and implicitly closed iterations; retained handles to an erased iteration become stale.
 
-Note that a closed iteration can in general not be reopened. Limited support for reopening closed Iterations in ``read_linear`` is available under the condition that the Series is neither a stream nor that it uses ADIOS2 steps. In a stream, Iterations may be dropped by the writer once the reader has finished reading from it.
+Note that a closed iteration can in general not be reopened. Limited support for revisiting closed Iterations in ``read_linear`` is available under the condition that the Series is neither a stream nor that it uses ADIOS2 steps. Revisit them by re-acquiring them via ``Series.snapshots()``/``Series.iterations``; retained handles to an erased Iteration are stale and cannot be reopened. In a stream, Iterations may be dropped by the writer once the reader has finished reading from it.
 
 .. literalinclude:: 10_streaming_read.py
    :language: python3
