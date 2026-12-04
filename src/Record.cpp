@@ -91,7 +91,7 @@ void Record::flush_impl(
                 IOHandler()->enqueue(IOTask(this, pCreate));
                 for (auto &comp : *this)
                 {
-                    comp.second.parent() = getWritable(this);
+                    comp.second.setParentLink(*getWritable(this));
                     comp.second.flush(comp.first, flushParams);
                 }
             }

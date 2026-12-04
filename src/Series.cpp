@@ -1691,7 +1691,7 @@ void Series::flushGorVBased(
             case IO::HasBeenOpened:
                 if (!it->second.written())
                 {
-                    it->second.parent() = getWritable(&series.iterations);
+                    it->second.setParentLink(*getWritable(&series.iterations));
                     series.m_currentlyActiveIterations.emplace(it->first);
                 }
                 switch (iterationEncoding())
@@ -2074,7 +2074,7 @@ void Series::readOneIterationFileBased(std::string const &filePath)
     fOpen.name = filePath;
     IOHandler()->enqueue(IOTask(this, fOpen));
     IOHandler()->flush(internal::defaultFlushParams);
-    series.iterations.parent() = getWritable(this);
+    series.iterations.setParentLink(*getWritable(this));
 
     readBase();
 
@@ -2762,7 +2762,7 @@ Series::iterations_iterator Series::eraseIteration(iterations_iterator it)
         return it;
     }
     // Mark all handles that share this Iteration's data as stale.
-    it->second.get().m_erased = true;
+    it->second.get().sharedData().m_detached = true;
     // Memory-only erase: deliberately bypass Container::erase, which would
     // enqueue a DELETE_PATH operation and delete data from the backend.
     auto next = iterations.container().erase(it);

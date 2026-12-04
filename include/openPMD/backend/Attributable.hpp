@@ -87,6 +87,14 @@ namespace internal
          * The attributes defined by this Attributable.
          */
         A_MAP m_attributes;
+
+        /**
+         * Set once the containing Iteration has been erased from its Series in
+         * a linear access mode. Shared by all aliases of this data, so that
+         * surviving handles can detect that they are detached without walking
+         * the (possibly already destroyed) parent chain.
+         */
+        bool m_detached = false;
     };
 
     /*
@@ -126,6 +134,16 @@ namespace internal
         // Make copies explicit, only to be used under the conditions described
         // above
         void cloneFrom(AttributableData const &other);
+
+        /** The shared object holding the Writable and attributes. */
+        inline SharedAttributableData &sharedData()
+        {
+            return **this;
+        }
+        inline SharedAttributableData const &sharedData() const
+        {
+            return **this;
+        }
 
         template <typename T>
         T asInternalCopyOf()
@@ -580,6 +598,12 @@ OPENPMD_protected
     {
         return writable().parent;
     }
+    /** Establish both the raw and the weak parent link. */
+    void setParentLink(Writable &w)
+    {
+        writable().parent = &w;
+        writable().m_weakParent = w.m_weakOwner;
+    }
     Writable &writable()
     {
         return (*m_attri)->m_writable;
@@ -647,7 +671,7 @@ OPENPMD_protected
         w.dirtySelf = dirty_in;
         setDirtyRecursive(dirty_in);
     }
-    /* Amortized O(1) if dirty_in is true, else O(1).
+    /* O(depth) if dirty_in is true, else O(1).
      *
      * Must be used carefully with `dirty_in == false` since it is assumed that
      * all children are not dirty.
@@ -655,28 +679,16 @@ OPENPMD_protected
      * Invariant of dirtyRecursive:
      *   this->dirtyRecursive implies parent->dirtyRecursive.
      *
-     * Hence:
+     * If dirty_in is true: mark this object and every ancestor dirty. The walk
+     * validates each weak parent link, so an object whose containing Iteration
+     * has already been erased throws error::WrongAPIUsage instead of
+     * dereferencing a destroyed parent.
      *
-     * * If dirty_in is true: This needs only go up far enough until a parent is
-     *   found that itself is dirtyRecursive.
-     * * If dirty_in is false: Only sets `this` to `dirtyRecursive == false`.
+     * If dirty_in is false: Only sets `this` to `dirtyRecursive == false`.
      *   The caller must ensure that the invariant holds (e.g. clearing
      *   everything during flushing or reading logic).
      */
-    void setDirtyRecursive(bool dirty_in)
-    {
-        auto &w = writable();
-        w.dirtyRecursive = dirty_in;
-        if (dirty_in)
-        {
-            auto current = w.parent;
-            while (current && !current->dirtyRecursive)
-            {
-                current->dirtyRecursive = true;
-                current = current->parent;
-            }
-        }
-    }
+    void setDirtyRecursive(bool dirty_in);
     bool written() const
     {
         return writable().written;
@@ -700,6 +712,23 @@ OPENPMD_protected
     void setWritten(bool val, EnqueueAsynchronously);
 
 private:
+    /**
+     * Lock the weak self-reference of the given Writable and return the
+     * underlying shared data. The pointer is always valid for live objects;
+     * this only fails for internal control-flow errors.
+     */
+    static std::shared_ptr<internal::SharedAttributableData>
+    lockOwner(Writable const &);
+
+    /**
+     * Walk from this object to the Series via the weak parent links.
+     * Throws error::WrongAPIUsage if a link has expired or a detached node is
+     * encountered, so the parent chain is never dereferenced after it has been
+     * destroyed.
+     */
+    std::vector<std::shared_ptr<internal::SharedAttributableData>>
+    chainToRoot() const;
+
     /**
      * @brief Link with parent.
      *

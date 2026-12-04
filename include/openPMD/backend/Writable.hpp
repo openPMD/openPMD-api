@@ -173,6 +173,17 @@ OPENPMD_private
      */
     internal::AttributableData *attributable = nullptr;
     Writable *parent = nullptr;
+    /*
+     * Weak equivalents of the raw hierarchy links above.
+     *
+     * The raw pointers are kept for the backends, which only ever operate on
+     * live, flushed hierarchies. The weak links are used by frontend code to
+     * navigate the hierarchy without dereferencing a parent that might already
+     * have been destroyed (e.g. after its Iteration was erased in a linear
+     * access mode).
+     */
+    std::weak_ptr<internal::SharedAttributableData> m_weakOwner;
+    std::weak_ptr<internal::SharedAttributableData> m_weakParent;
 
     /** Tracks if there are unwritten changes for this specific Writable.
      *

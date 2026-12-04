@@ -929,7 +929,7 @@ void StatefulIterator::deactivateDeadIteration(iteration_index_t index)
     }
     break;
     }
-    data.series.iterations.container().erase(index);
+    data.series.eraseIteration(data.series.iterations.find(index));
 }
 
 StatefulIterator &StatefulIterator::operator++()

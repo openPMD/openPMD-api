@@ -261,7 +261,7 @@ bool Iteration::parsed() const
 
 bool Iteration::valid() const
 {
-    return !get().m_erased;
+    return !get().sharedData().m_detached;
 }
 
 bool Iteration::closedByWriter() const
