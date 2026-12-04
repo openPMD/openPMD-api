@@ -10,7 +10,7 @@ Required
 --------
 
 * CMake 3.22.0+
-* C++17 capable compiler, e.g., g++ 7+, clang 7+, MSVC 19.15+, icpc 19+, icpx
+* C++20 capable compiler, e.g., g++ 12+, clang 14+, MSVC 19.44+, icpx 2022.0+
 
 Shipped internally
 ------------------
@@ -45,7 +45,7 @@ Optional: language bindings
   * pandas 1.0+ (optional, for dataframes)
   * dask 2021+ (optional, for dask dataframes)
 
-* CUDA C++ (optional, currently used only in tests)
+* CUDA C++ 12.4+ (optional, currently used only in tests)
 
 Quick Install with Spack
 ------------------------
