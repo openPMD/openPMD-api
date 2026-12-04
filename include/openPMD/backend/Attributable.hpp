@@ -714,14 +714,6 @@ OPENPMD_protected
 
 private:
     /**
-     * Lock the weak self-reference of the given Writable and return the
-     * underlying shared data. The pointer is always valid for live objects;
-     * this only fails for internal control-flow errors.
-     */
-    static std::shared_ptr<internal::AttributableData>
-    lockOwner(Writable const &);
-
-    /**
      * Whether the given data object is the Series at the root of the
      * hierarchy. Used to distinguish a valid root from a detached node that
      * no longer has a weak parent link.

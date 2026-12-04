@@ -187,19 +187,6 @@ void Attributable::iterationFlush(std::string backendConfig)
         std::move(backendConfig));
 }
 
-std::shared_ptr<internal::AttributableData>
-Attributable::lockOwner(Writable const &writable)
-{
-    auto owner = writable.m_weakOwner.lock();
-    if (!owner)
-    {
-        throw error::Internal(
-            "[Attributable] Internal error: Writable has no owning "
-            "AttributableData.");
-    }
-    return owner;
-}
-
 bool Attributable::isSeriesNode(
     std::shared_ptr<internal::AttributableData> const &node)
 {
@@ -210,7 +197,7 @@ std::vector<std::shared_ptr<internal::AttributableData>>
 Attributable::chainToRoot() const
 {
     std::vector<std::shared_ptr<internal::AttributableData>> chain;
-    auto node = lockOwner(writable());
+    auto node = writable().attributable();
     while (true)
     {
         chain.push_back(node);
@@ -240,7 +227,7 @@ void Attributable::setDirtyRecursive(bool dirty_in)
     {
         return;
     }
-    auto node = lockOwner(w);
+    auto node = w.attributable();
     while (true)
     {
         auto parent = (*node)->m_writable.m_weakParent.lock();
