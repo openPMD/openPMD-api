@@ -12,7 +12,7 @@ C++20
 Build
 """""
 
-- Require C++20 (GCC 10+, Clang 14+, MSVC 19.29+, ICX 2022.0+)
+- Require C++20 (GCC 12+, Clang 14+, MSVC 19.44+, ICX 2022.0+)
 
 API
 """
