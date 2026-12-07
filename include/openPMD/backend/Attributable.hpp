@@ -66,8 +66,7 @@ namespace internal
         friend class openPMD::Attributable;
 
     public:
-        SharedAttributableData(
-            std::shared_ptr<SharedAttributableData> &, AttributableData *);
+        SharedAttributableData(std::shared_ptr<SharedAttributableData> &);
         SharedAttributableData(SharedAttributableData const &) = delete;
         SharedAttributableData(SharedAttributableData &&) = delete;
         virtual ~SharedAttributableData() = default;
@@ -598,6 +597,11 @@ OPENPMD_protected
     inline void setData(std::shared_ptr<internal::AttributableData> attri)
     {
         m_attri = std::move(attri);
+        auto &shared = **m_attri;
+        if (shared.m_writable.m_weakAttributable.expired())
+        {
+            shared.m_writable.m_weakAttributable = m_attri;
+        }
     }
 
     inline internal::SharedAttributableData &get()

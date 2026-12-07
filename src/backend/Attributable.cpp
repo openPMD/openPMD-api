@@ -42,18 +42,20 @@ namespace openPMD
 namespace internal
 {
     SharedAttributableData::SharedAttributableData(
-        std::shared_ptr<SharedAttributableData> &self, AttributableData *attr)
-        : m_writable{self, attr}
+        std::shared_ptr<SharedAttributableData> &self)
+        : m_writable{self}
     {}
 
     AttributableData::AttributableData() : SharedData_t()
     {
         SharedData_t &self = *this;
-        self = std::make_shared<SharedAttributableData>(self, this);
+        self = std::make_shared<SharedAttributableData>(self);
         /*
          * The constructor above cannot be handed a non-empty shared_ptr:
          * the control block to this object only exists after make_shared
-         * returns. Install the weak backpointer as soon as it does.
+         * returns. Install the weak hierarchy backpointer as soon as it does.
+         * m_weakAttributable is installed by Attributable::setData once the
+         * owning wrapper is known.
          */
         self->m_writable.m_weakOwner = self;
     }
@@ -216,8 +218,8 @@ Attributable::lockOwner(Writable const &writable)
 bool Attributable::isSeriesNode(
     std::shared_ptr<internal::SharedAttributableData> const &node)
 {
-    return dynamic_cast<internal::SeriesData *>(
-               node->m_writable.attributable) != nullptr;
+    auto owner = node->m_writable.attributable();
+    return dynamic_cast<internal::SeriesData *>(owner.get()) != nullptr;
 }
 
 std::vector<std::shared_ptr<internal::SharedAttributableData>>
@@ -292,7 +294,8 @@ void Attributable::setDirtyRecursive(bool dirty_in)
 Series Attributable::retrieveSeries() const
 {
     auto chain = chainToRoot();
-    return chain.back()->m_writable.attributable->asInternalCopyOf<Series>();
+    auto owner = chain.back()->m_writable.attributable();
+    return owner->asInternalCopyOf<Series>();
 }
 
 auto Attributable::containingIteration() const -> std::pair<
@@ -300,16 +303,18 @@ auto Attributable::containingIteration() const -> std::pair<
     internal::SeriesData const *>
 {
     auto chain = chainToRoot();
+    auto seriesOwner = chain.back()->m_writable.attributable();
     auto &seriesData =
         auxiliary::deref_dynamic_cast<internal::SeriesData const>(
-            chain.back()->m_writable.attributable);
+            seriesOwner.get());
     if (chain.size() < 3)
     {
         return std::make_pair(std::nullopt, &seriesData);
     }
+    auto iterationOwner = chain[chain.size() - 3]->m_writable.attributable();
     auto *iteration =
         &auxiliary::deref_dynamic_cast<internal::IterationData const>(
-            chain[chain.size() - 3]->m_writable.attributable);
+            iterationOwner.get());
     return std::make_pair(std::make_optional(iteration), &seriesData);
 }
 
@@ -358,8 +363,9 @@ auto Attributable::myPath() const -> MyPath
         res.group.push_back(chain[i]->m_writable.ownKeyWithinParent);
     }
     std::reverse(res.group.begin(), res.group.end());
-    auto &seriesData = auxiliary::deref_dynamic_cast<internal::SeriesData>(
-        chain.back()->m_writable.attributable);
+    auto seriesOwner = chain.back()->m_writable.attributable();
+    auto &seriesData =
+        auxiliary::deref_dynamic_cast<internal::SeriesData>(seriesOwner.get());
     Series series;
     series.setData(
         std::shared_ptr<internal::SeriesData>{

@@ -114,9 +114,7 @@ class Writable final
     friend class internal::ScientificDefaults;
 
 private:
-    Writable(
-        std::shared_ptr<internal::SharedAttributableData> &,
-        internal::AttributableData *);
+    Writable(std::shared_ptr<internal::SharedAttributableData> &);
 
 public:
     ~Writable();
@@ -145,6 +143,14 @@ public:
      * backends and hierarchy traversal operate on it.
      */
     Writable *parent() const;
+
+    /** Locked owning AttributableData view of this Writable.
+     *
+     * The shared data itself is tracked weakly. The owning wrapper is tracked
+     * weakly as well so callers can recover the derived data type without a
+     * raw backpointer.
+     */
+    std::shared_ptr<internal::AttributableData> attributable() const;
 
     /** Flush the corresponding Series object
      *
@@ -178,21 +184,17 @@ OPENPMD_private
     std::shared_ptr<std::optional<std::unique_ptr<AbstractIOHandler>>>
         IOHandler = nullptr;
     /*
-     * Link to the containing Attributable.
-     * If multiple Attributables share the same Writable, then the creating one.
-     * (See SharedAttributableData)
-     */
-    internal::AttributableData *attributable = nullptr;
-    /*
-     * Weak hierarchy links.
+     * Weak hierarchy and owner links.
      *
-     * The former raw parent pointer has been removed: it was a second source
-     * of truth that could diverge from the weak link. parent() derives the raw
-     * pointer on demand. The weak owner link identifies the shared data object
-     * that contains this Writable, so children can link to it safely.
+     * The former raw parent and attributable pointers have been removed: they
+     * were second sources of truth that could diverge from the weak links.
+     * m_weakOwner / m_weakParent identify the shared data objects that make up
+     * the hierarchy. m_weakAttributable identifies the owning wrapper so that
+     * the derived data type can be recovered without a raw pointer.
      */
     std::weak_ptr<internal::SharedAttributableData> m_weakOwner;
     std::weak_ptr<internal::SharedAttributableData> m_weakParent;
+    std::weak_ptr<internal::AttributableData> m_weakAttributable;
 
     /** Tracks if there are unwritten changes for this specific Writable.
      *
