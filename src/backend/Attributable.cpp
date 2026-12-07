@@ -43,7 +43,10 @@ namespace internal
 {
     AttributableData::AttributableData()
         : SharedData_t(std::make_shared<SharedAttributableData>())
-    {}
+        , m_ownerAlias(this, [](AttributableData const *) {})
+    {
+        (*this)->m_writable.m_weakOwner = m_ownerAlias;
+    }
 
     AttributableData::AttributableData(SharedAttributableData *raw_ptr)
         : SharedData_t({raw_ptr, [](auto const *) {}})

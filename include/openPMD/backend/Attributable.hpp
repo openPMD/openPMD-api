@@ -87,15 +87,6 @@ namespace internal
          * The attributes defined by this Attributable.
          */
         A_MAP m_attributes;
-
-        /**
-         * Non-owning alias to the AttributableData wrapper that owns this
-         * data. It keeps the control block used by Writable::m_weakOwner alive
-         * for as long as the shared data itself lives, so hierarchy walks also
-         * work while the owning wrapper is being destroyed. The alias does not
-         * own the wrapper, so no reference cycle is created.
-         */
-        std::shared_ptr<AttributableData> m_ownerAlias;
     };
 
     /*
@@ -197,6 +188,15 @@ namespace internal
                     "Not found: '" + name + "'.");
             }
         }
+
+    private:
+        /**
+         * Non-owning tag pointing at this AttributableData wrapper. It backs
+         * Writable::m_weakOwner so the owner weak link can verify at runtime
+         * whether this wrapper is still alive. The alias does not own the
+         * wrapper, so no reference cycle is created.
+         */
+        std::shared_ptr<AttributableData> m_ownerAlias;
     };
 
     template <typename, typename>
@@ -614,13 +614,6 @@ OPENPMD_protected
     inline void setData(std::shared_ptr<internal::AttributableData> attri)
     {
         m_attri = std::move(attri);
-        auto &shared = **m_attri;
-        if (shared.m_writable.m_weakOwner.expired())
-        {
-            shared.m_ownerAlias = std::shared_ptr<internal::AttributableData>(
-                m_attri.get(), [](internal::AttributableData const *) {});
-            shared.m_writable.m_weakOwner = shared.m_ownerAlias;
-        }
     }
 
     inline internal::SharedAttributableData &get()
