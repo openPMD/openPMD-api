@@ -592,7 +592,15 @@ OPENPMD_protected
     /** Establish the weak parent link. */
     void setParentLink(Writable &w)
     {
-        writable().m_weakParent = w.m_weakOwner;
+        auto parent = w.m_weakOwner.lock();
+        if (!parent)
+        {
+            throw error::Internal(
+                "[Attributable] Internal error: Parent has no owning "
+                "AttributableData.");
+        }
+        writable().m_weakParent = static_cast<
+            std::shared_ptr<internal::SharedAttributableData> const &>(*parent);
     }
     Writable &writable()
     {

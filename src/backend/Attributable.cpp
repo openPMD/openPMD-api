@@ -201,8 +201,8 @@ Attributable::chainToRoot() const
     while (true)
     {
         chain.push_back(node);
-        auto parent = (*node)->m_writable.m_weakParent.lock();
-        if (!parent)
+        auto parentInner = (*node)->m_writable.m_weakParent.lock();
+        if (!parentInner)
         {
             /*
              * A valid hierarchy terminates at the Series. A node without a
@@ -215,7 +215,7 @@ Attributable::chainToRoot() const
             }
             return chain;
         }
-        node = std::move(parent);
+        node = parentInner->m_writable.attributable();
     }
 }
 
@@ -230,11 +230,12 @@ void Attributable::setDirtyRecursive(bool dirty_in)
     auto node = w.attributable();
     while (true)
     {
-        auto parent = (*node)->m_writable.m_weakParent.lock();
-        if (!parent)
+        auto parentInner = (*node)->m_writable.m_weakParent.lock();
+        if (!parentInner)
         {
             return;
         }
+        auto parent = parentInner->m_writable.attributable();
         if ((*parent)->m_writable.dirtyRecursive)
         {
             return;

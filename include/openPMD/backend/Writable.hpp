@@ -189,10 +189,11 @@ OPENPMD_private
      * second sources of truth that could diverge from the weak links.
      * m_weakOwner points at the AttributableData wrapper that owns this
      * Writable, so it carries both the shared data object and its derived
-     * type. parent() derives the raw parent pointer on demand.
+     * type. m_weakParent points at the parent SharedAttributableData;
+     * parent() derives the raw parent pointer on demand.
      */
     std::weak_ptr<internal::AttributableData> m_weakOwner;
-    std::weak_ptr<internal::AttributableData> m_weakParent;
+    std::weak_ptr<internal::SharedAttributableData> m_weakParent;
 
     /** Tracks if there are unwritten changes for this specific Writable.
      *
