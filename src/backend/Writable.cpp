@@ -39,8 +39,7 @@ namespace
     }
 } // namespace
 
-Writable::Writable(std::shared_ptr<internal::SharedAttributableData> &self)
-    : m_weakOwner{self}, m_id{nextWritableId()}
+Writable::Writable() : m_id{nextWritableId()}
 {}
 
 Writable *Writable::parent() const

@@ -114,7 +114,7 @@ class Writable final
     friend class internal::ScientificDefaults;
 
 private:
-    Writable(std::shared_ptr<internal::SharedAttributableData> &);
+    Writable();
 
 public:
     ~Writable();
@@ -186,13 +186,10 @@ OPENPMD_private
     /*
      * Weak hierarchy and owner links.
      *
-     * The former raw parent and attributable pointers have been removed: they
-     * were second sources of truth that could diverge from the weak links.
-     * m_weakOwner / m_weakParent identify the shared data objects that make up
-     * the hierarchy. m_weakAttributable identifies the owning wrapper so that
-     * the derived data type can be recovered without a raw pointer.
+     * m_weakParent identifies the parent SharedAttributableData and is derived
+     * from the parent's owning wrapper. m_weakAttributable identifies the
+     * owning wrapper itself so that the derived data type can be recovered.
      */
-    std::weak_ptr<internal::SharedAttributableData> m_weakOwner;
     std::weak_ptr<internal::SharedAttributableData> m_weakParent;
     std::weak_ptr<internal::AttributableData> m_weakAttributable;
 

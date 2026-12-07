@@ -41,24 +41,9 @@ namespace openPMD
 {
 namespace internal
 {
-    SharedAttributableData::SharedAttributableData(
-        std::shared_ptr<SharedAttributableData> &self)
-        : m_writable{self}
+    AttributableData::AttributableData()
+        : SharedData_t(std::make_shared<SharedAttributableData>())
     {}
-
-    AttributableData::AttributableData() : SharedData_t()
-    {
-        SharedData_t &self = *this;
-        self = std::make_shared<SharedAttributableData>(self);
-        /*
-         * The constructor above cannot be handed a non-empty shared_ptr:
-         * the control block to this object only exists after make_shared
-         * returns. Install the weak hierarchy backpointer as soon as it does.
-         * m_weakAttributable is installed by Attributable::setData once the
-         * owning wrapper is known.
-         */
-        self->m_writable.m_weakOwner = self;
-    }
 
     AttributableData::AttributableData(SharedAttributableData *raw_ptr)
         : SharedData_t({raw_ptr, [](auto const *) {}})
@@ -90,7 +75,7 @@ Attributable::Attributable()
     // inheritance
     if (!m_attri)
     {
-        m_attri = std::make_shared<Data_t>();
+        setData(std::make_shared<Data_t>());
     }
 }
 
@@ -205,14 +190,15 @@ void Attributable::iterationFlush(std::string backendConfig)
 std::shared_ptr<internal::SharedAttributableData>
 Attributable::lockOwner(Writable const &writable)
 {
-    auto owner = writable.m_weakOwner.lock();
+    auto owner = writable.m_weakAttributable.lock();
     if (!owner)
     {
         throw error::Internal(
             "[Attributable] Internal error: Writable has no owning "
-            "SharedAttributableData.");
+            "AttributableData.");
     }
-    return owner;
+    return static_cast<
+        std::shared_ptr<internal::SharedAttributableData> const &>(*owner);
 }
 
 bool Attributable::isSeriesNode(
