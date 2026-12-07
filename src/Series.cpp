@@ -3423,28 +3423,33 @@ void Series::parseJsonOptions(TracingJSON &options, ParsedInput &input)
     }
 }
 
+Series::destroy_wrapper::~destroy_wrapper()
+{
+    // we must not throw in a destructor
+    try
+    {
+        m_seriesDirect->close();
+    }
+    catch (std::exception const &ex)
+    {
+        std::cerr << "[~Series] An error occurred: " << ex.what() << std::endl;
+    }
+    catch (...)
+    {
+        std::cerr << "[~Series] An error occurred." << std::endl;
+    }
+}
+
 namespace internal
 {
-    SeriesData::~SeriesData()
-    {
-        // we must not throw in a destructor
-        try
-        {
-            close();
-        }
-        catch (std::exception const &ex)
-        {
-            std::cerr << "[~Series] An error occurred: " << ex.what()
-                      << std::endl;
-        }
-        catch (...)
-        {
-            std::cerr << "[~Series] An error occurred." << std::endl;
-        }
-    }
-
     void SeriesData::close()
     {
+        if ((**this).m_writable.m_weakAttributable.expired())
+        {
+            throw error::Internal(
+                "Trying to close a Series after its internal data structures "
+                "have already been given up.");
+        }
         // WriteIterations gets the first shot at flushing
         if (this->m_sharedStatefulIterator)
         {
@@ -3808,8 +3813,8 @@ AbstractIOHandler *Series::runDeferredInitialization()
     if (series.m_deferred_initialization.has_value())
     {
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-        auto functor = std::move(*m_series->m_deferred_initialization);
-        m_series->m_deferred_initialization = std::nullopt;
+        auto functor = std::move(*series.m_deferred_initialization);
+        series.m_deferred_initialization = std::nullopt;
         return functor(*this);
     }
     else
@@ -3821,8 +3826,9 @@ AbstractIOHandler *Series::runDeferredInitialization()
 AbstractIOHandler *Series::IOHandler()
 {
     auto res = Attributable::IOHandler();
+    auto &series = get();
     if (res && //  res->backendName() == "Dummy" &&
-        m_series->m_deferred_initialization.has_value())
+        series.m_deferred_initialization.has_value())
     {
         res = runDeferredInitialization();
     }

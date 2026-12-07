@@ -92,8 +92,6 @@ namespace internal
     public:
         explicit SeriesData() = default;
 
-        virtual ~SeriesData();
-
         SeriesData(SeriesData const &) = delete;
         SeriesData(SeriesData &&) = delete;
 
@@ -837,18 +835,28 @@ OPENPMD_private
     using iterations_iterator = iterations_t::iterator;
 
     using Data_t = internal::SeriesData;
-    std::shared_ptr<Data_t> m_series = nullptr;
+    struct destroy_wrapper
+    {
+        ~destroy_wrapper();
+
+        std::shared_ptr<Data_t> m_seriesDirect = nullptr;
+        template <typename... Args>
+        destroy_wrapper([[maybe_unused]] int constructor_tag, Args &&...args)
+            : m_seriesDirect(std::forward<Args>(args)...)
+        {}
+    };
+    std::shared_ptr<destroy_wrapper> m_seriesIndirect;
 
     inline std::shared_ptr<Data_t> getShared()
     {
-        return m_series;
+        return m_seriesIndirect->m_seriesDirect;
     }
 
     inline Data_t &get()
     {
-        if (m_series)
+        if (m_seriesIndirect)
         {
-            return *m_series;
+            return *m_seriesIndirect->m_seriesDirect;
         }
         else
         {
@@ -859,9 +867,9 @@ OPENPMD_private
 
     inline Data_t const &get() const
     {
-        if (m_series)
+        if (m_seriesIndirect)
         {
-            return *m_series;
+            return *m_seriesIndirect->m_seriesDirect;
         }
         else
         {
@@ -872,9 +880,17 @@ OPENPMD_private
 
     inline void setData(std::shared_ptr<internal::SeriesData> series)
     {
-        m_series = std::move(series);
-        iterations = m_series->iterations;
-        Attributable::setData(m_series);
+        if (m_seriesIndirect)
+        {
+            m_seriesIndirect->m_seriesDirect = std::move(series);
+        }
+        else
+        {
+            m_seriesIndirect =
+                std::make_shared<destroy_wrapper>(0, std::move(series));
+        }
+        iterations = m_seriesIndirect->m_seriesDirect->iterations;
+        Attributable::setData(m_seriesIndirect->m_seriesDirect);
     }
 
     std::unique_ptr<ParsedInput> parseInput(std::string);
