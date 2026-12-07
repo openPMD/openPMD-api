@@ -728,8 +728,7 @@ private:
      * hierarchy. Used to distinguish a valid root from a detached node that
      * no longer has a weak parent link.
      */
-    static bool
-    isSeriesNode(std::shared_ptr<internal::AttributableData> const &);
+    static bool isSeriesNode(internal::AttributableData *);
 
     /**
      * Walk from this object to the Series via the weak parent links.
@@ -737,8 +736,7 @@ private:
      * encountered, so the parent chain is never dereferenced after it has been
      * destroyed.
      */
-    std::vector<std::shared_ptr<internal::AttributableData>>
-    chainToRoot() const;
+    std::vector<internal::AttributableData *> chainToRoot() const;
 
     /**
      * @brief Link with parent.

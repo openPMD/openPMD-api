@@ -144,12 +144,14 @@ public:
      */
     Writable *parent() const;
 
-    /** Locked owner of this Writable.
+    /** Non-owning owner of this Writable, or throws if the owner is gone.
      *
-     * m_weakOwner is the single source of truth for the owning data object;
-     * this accessor locks it so callers keep the owner alive while using it.
+     * The returned pointer is valid only while the owning AttributableData
+     * wrapper is alive. It is a raw pointer on purpose: the weak link is
+     * backed by a non-owning tag, so a shared_ptr here would misleadingly
+     * suggest ownership.
      */
-    std::shared_ptr<internal::AttributableData> attributable() const;
+    internal::AttributableData *attributable() const;
 
     /** Flush the corresponding Series object
      *

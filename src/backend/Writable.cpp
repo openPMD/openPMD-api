@@ -48,7 +48,7 @@ Writable *Writable::parent() const
     return parent ? &parent->m_writable : nullptr;
 }
 
-std::shared_ptr<internal::AttributableData> Writable::attributable() const
+internal::AttributableData *Writable::attributable() const
 {
     auto owner = m_weakOwner.lock();
     if (!owner)
@@ -57,7 +57,7 @@ std::shared_ptr<internal::AttributableData> Writable::attributable() const
             "[Writable] Internal error: Writable has no owning "
             "AttributableData.");
     }
-    return owner;
+    return owner.get();
 }
 
 Writable::~Writable()
@@ -96,8 +96,7 @@ template <bool flush_entire_series>
 void Writable::seriesFlush(
     internal::FlushParams const &flushParams, bool flush_io_handler)
 {
-    Attributable impl;
-    impl.setData(attributable());
+    Attributable impl = attributable()->asInternalCopyOf<Attributable>();
     auto [iteration_internal, series_internal] = impl.containingIteration();
     if (iteration_internal)
     {

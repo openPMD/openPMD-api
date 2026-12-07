@@ -433,6 +433,9 @@ public:
     AbstractIOHandler *m_handler;
     bool m_verboseIOTasks = false;
 
+    // Avoid locking Writable::parent() unless verbose logging is enabled.
+    Writable *parentForLogging(Writable *) const;
+
     // Args will be forwarded to std::cerr if m_verboseIOTasks is true
     template <typename... Args>
     void writeToStderr(Args &&...) const;

@@ -190,16 +190,14 @@ void Attributable::iterationFlush(std::string backendConfig)
         std::move(backendConfig));
 }
 
-bool Attributable::isSeriesNode(
-    std::shared_ptr<internal::AttributableData> const &node)
+bool Attributable::isSeriesNode(internal::AttributableData *node)
 {
-    return dynamic_cast<internal::SeriesData *>(node.get()) != nullptr;
+    return dynamic_cast<internal::SeriesData *>(node) != nullptr;
 }
 
-std::vector<std::shared_ptr<internal::AttributableData>>
-Attributable::chainToRoot() const
+std::vector<internal::AttributableData *> Attributable::chainToRoot() const
 {
-    std::vector<std::shared_ptr<internal::AttributableData>> chain;
+    std::vector<internal::AttributableData *> chain;
     auto node = writable().attributable();
     while (true)
     {
@@ -244,7 +242,7 @@ void Attributable::setDirtyRecursive(bool dirty_in)
             return;
         }
         (*parent)->m_writable.dirtyRecursive = true;
-        node = std::move(parent);
+        node = parent;
     }
 }
 
@@ -260,15 +258,14 @@ auto Attributable::containingIteration() const -> std::pair<
 {
     auto chain = chainToRoot();
     auto &seriesData =
-        auxiliary::deref_dynamic_cast<internal::SeriesData const>(
-            chain.back().get());
+        auxiliary::deref_dynamic_cast<internal::SeriesData const>(chain.back());
     if (chain.size() < 3)
     {
         return std::make_pair(std::nullopt, &seriesData);
     }
     auto *iteration =
         &auxiliary::deref_dynamic_cast<internal::IterationData const>(
-            chain[chain.size() - 3].get());
+            chain[chain.size() - 3]);
     return std::make_pair(std::make_optional(iteration), &seriesData);
 }
 
@@ -318,7 +315,7 @@ auto Attributable::myPath() const -> MyPath
     }
     std::reverse(res.group.begin(), res.group.end());
     auto &seriesData =
-        auxiliary::deref_dynamic_cast<internal::SeriesData>(chain.back().get());
+        auxiliary::deref_dynamic_cast<internal::SeriesData>(chain.back());
     Series series;
     series.setData(
         std::shared_ptr<internal::SeriesData>{
