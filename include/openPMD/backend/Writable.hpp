@@ -191,6 +191,10 @@ OPENPMD_private
      * Writable, so it carries both the shared data object and its derived
      * type. m_weakParent points at the parent SharedAttributableData;
      * parent() derives the raw parent pointer on demand.
+     *
+     * Note that we cheat a little bit with m_weakOwner, check
+     * internal::AttributableData::m_ownerAlias for further info. m_weakParent
+     * is legit tho.
      */
     std::weak_ptr<internal::AttributableData> m_weakOwner;
     std::weak_ptr<internal::SharedAttributableData> m_weakParent;

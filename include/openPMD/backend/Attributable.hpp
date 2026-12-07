@@ -195,6 +195,15 @@ namespace internal
          * Writable::m_weakOwner so the owner weak link can verify at runtime
          * whether this wrapper is still alive. The alias does not own the
          * wrapper, so no reference cycle is created.
+         *
+         * Rationale: The more immediately obvious solution would be to derive
+         * the weak pointer inside Writable from Attributable::m_attri. But, at
+         * the time of SeriesData::~SeriesData(), that pointer no longer exists,
+         * while the SeriesData instance is still there (it is currently being
+         * destroyed, after all). Since the destruction logic flushes, it needs
+         * the backpointers still functional. Hence, using the owner alias
+         * extends the lifetime of the backpointer until the last flush / makes
+         * SeriesData destructible without any external owners still alive.
          */
         std::shared_ptr<AttributableData> m_ownerAlias;
     };
@@ -796,6 +805,6 @@ Attributable::readVectorFloatingpoint(std::string const &key) const
         std::is_floating_point<T>::value,
         "Type of attribute must be floating point");
 
-    return getAttribute(key).get<std::vector<T> >();
+    return getAttribute(key).get<std::vector<T>>();
 }
 } // namespace openPMD
