@@ -144,11 +144,10 @@ public:
      */
     Writable *parent() const;
 
-    /** Locked owning AttributableData view of this Writable.
+    /** Locked owner of this Writable.
      *
-     * The shared data itself is tracked weakly. The owning wrapper is tracked
-     * weakly as well so callers can recover the derived data type without a
-     * raw backpointer.
+     * m_weakOwner is the single source of truth for the owning data object;
+     * this accessor locks it so callers keep the owner alive while using it.
      */
     std::shared_ptr<internal::AttributableData> attributable() const;
 
@@ -184,14 +183,16 @@ OPENPMD_private
     std::shared_ptr<std::optional<std::unique_ptr<AbstractIOHandler>>>
         IOHandler = nullptr;
     /*
-     * Weak hierarchy and owner links.
+     * Weak hierarchy links.
      *
-     * m_weakParent identifies the parent SharedAttributableData and is derived
-     * from the parent's owning wrapper. m_weakAttributable identifies the
-     * owning wrapper itself so that the derived data type can be recovered.
+     * The former raw parent and owner pointers have been removed: they were
+     * second sources of truth that could diverge from the weak links.
+     * m_weakOwner points at the AttributableData wrapper that owns this
+     * Writable, so it carries both the shared data object and its derived
+     * type. parent() derives the raw parent pointer on demand.
      */
-    std::weak_ptr<internal::SharedAttributableData> m_weakParent;
-    std::weak_ptr<internal::AttributableData> m_weakAttributable;
+    std::weak_ptr<internal::AttributableData> m_weakOwner;
+    std::weak_ptr<internal::AttributableData> m_weakParent;
 
     /** Tracks if there are unwritten changes for this specific Writable.
      *

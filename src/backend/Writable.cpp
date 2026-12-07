@@ -45,12 +45,12 @@ Writable::Writable() : m_id{nextWritableId()}
 Writable *Writable::parent() const
 {
     auto parent = m_weakParent.lock();
-    return parent ? &parent->m_writable : nullptr;
+    return parent ? &(*parent)->m_writable : nullptr;
 }
 
 std::shared_ptr<internal::AttributableData> Writable::attributable() const
 {
-    auto owner = m_weakAttributable.lock();
+    auto owner = m_weakOwner.lock();
     if (!owner)
     {
         throw error::Internal(

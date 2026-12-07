@@ -87,6 +87,15 @@ namespace internal
          * The attributes defined by this Attributable.
          */
         A_MAP m_attributes;
+
+        /**
+         * Non-owning alias to the AttributableData wrapper that owns this
+         * data. It keeps the control block used by Writable::m_weakOwner alive
+         * for as long as the shared data itself lives, so hierarchy walks also
+         * work while the owning wrapper is being destroyed. The alias does not
+         * own the wrapper, so no reference cycle is created.
+         */
+        std::shared_ptr<AttributableData> m_ownerAlias;
     };
 
     /*
@@ -583,15 +592,7 @@ OPENPMD_protected
     /** Establish the weak parent link. */
     void setParentLink(Writable &w)
     {
-        auto parent = w.m_weakAttributable.lock();
-        if (!parent)
-        {
-            throw error::Internal(
-                "[Attributable] Internal error: Parent has no owning "
-                "AttributableData.");
-        }
-        writable().m_weakParent = static_cast<
-            std::shared_ptr<internal::SharedAttributableData> const &>(*parent);
+        writable().m_weakParent = w.m_weakOwner;
     }
     Writable &writable()
     {
@@ -606,9 +607,11 @@ OPENPMD_protected
     {
         m_attri = std::move(attri);
         auto &shared = **m_attri;
-        if (shared.m_writable.m_weakAttributable.expired())
+        if (shared.m_writable.m_weakOwner.expired())
         {
-            shared.m_writable.m_weakAttributable = m_attri;
+            shared.m_ownerAlias = std::shared_ptr<internal::AttributableData>(
+                m_attri.get(), [](internal::AttributableData const *) {});
+            shared.m_writable.m_weakOwner = shared.m_ownerAlias;
         }
     }
 
@@ -684,7 +687,7 @@ OPENPMD_protected
      * The walk validates each weak parent link, so it never dereferences a
      * destroyed parent. Because it can stop at an already-dirty ancestor
      * before reaching a detached Iteration, callers that enqueue I/O must use
-     * throwIfDetached() or a checked hierarchy traversal instead.
+     * a checked hierarchy traversal (e.g. containingIteration()) instead.
      */
     void setDirtyRecursive(bool dirty_in);
     bool written() const
@@ -711,20 +714,12 @@ OPENPMD_protected
 
 private:
     /**
-     * Lock the weak self-reference of the given Writable and return the
-     * underlying shared data. The pointer is always valid for live objects;
-     * this only fails for internal control-flow errors.
-     */
-    static std::shared_ptr<internal::SharedAttributableData>
-    lockOwner(Writable const &);
-
-    /**
-     * Whether the given shared data object is the Series at the root of the
+     * Whether the given data object is the Series at the root of the
      * hierarchy. Used to distinguish a valid root from a detached node that
      * no longer has a weak parent link.
      */
     static bool
-    isSeriesNode(std::shared_ptr<internal::SharedAttributableData> const &);
+    isSeriesNode(std::shared_ptr<internal::AttributableData> const &);
 
     /**
      * Walk from this object to the Series via the weak parent links.
@@ -732,16 +727,8 @@ private:
      * encountered, so the parent chain is never dereferenced after it has been
      * destroyed.
      */
-    std::vector<std::shared_ptr<internal::SharedAttributableData>>
+    std::vector<std::shared_ptr<internal::AttributableData>>
     chainToRoot() const;
-
-    /**
-     * Walk to the Series via the weak parent links without allocating and throw
-     * error::WrongAPIUsage if the object has been detached (e.g. because its
-     * Iteration was erased). Used by operations that enqueue I/O and must not
-     * silently act on a stale object.
-     */
-    void throwIfDetached() const;
 
     /**
      * @brief Link with parent.
