@@ -192,8 +192,7 @@ json::ParsedConfig Parameter<Operation::CREATE_DATASET>::compileJSONConfig(
     json::JsonMatcher &jsonMatcher,
     std::string const &backendName) const
 {
-    auto owner = writable->attributable();
-    auto attri = owner->asInternalCopyOf<Attributable>();
+    auto attri = writable->attributable->asInternalCopyOf<Attributable>();
     return doCompileJSONConfig(
         attri, jsonMatcher, backendName, [&](json::ParsedConfig &base_config) {
             auto manual_config =
@@ -215,8 +214,7 @@ json::ParsedConfig Parameter<Operation::OPEN_DATASET>::compileJSONConfig(
     json::JsonMatcher &jsonMatcher,
     std::string const &backendName)
 {
-    auto owner = writable->attributable();
-    auto attri = owner->asInternalCopyOf<Attributable>();
+    auto attri = writable->attributable->asInternalCopyOf<Attributable>();
     return doCompileJSONConfig(
         attri, jsonMatcher, backendName, [](auto const &) {});
 }
