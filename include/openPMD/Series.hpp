@@ -402,6 +402,12 @@ public:
     operator bool() const;
 
     /**
+     * @brief Ensure the Series is open/initialized.
+     * @throws error::WrongAPIUsage if closed or default-constructed.
+     */
+    void checkOpen() const;
+
+    /**
      * @return  String representing the current enforced version of the <A
      * HREF="https://github.com/openPMD/openPMD-standard/blob/latest/STANDARD.md#hierarchy-of-the-data-file">openPMD
      * standard</A>.

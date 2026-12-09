@@ -220,11 +220,13 @@ struct Series::ParsedInput
 
 std::string Series::openPMD() const
 {
+    checkOpen();
     return getAttribute("openPMD").get<std::string>();
 }
 
 Series &Series::setOpenPMD(std::string const &o)
 {
+    checkOpen();
     setAttribute("openPMD", o);
     auto standard = auxiliary::parseStandard(o);
     IOHandler()->m_standard = standard;
@@ -237,22 +239,26 @@ Series &Series::setOpenPMD(std::string const &o)
 
 uint32_t Series::openPMDextension() const
 {
+    checkOpen();
     return getAttribute("openPMDextension").get<uint32_t>();
 }
 
 Series &Series::setOpenPMDextension(uint32_t oe)
 {
+    checkOpen();
     setAttribute("openPMDextension", oe);
     return *this;
 }
 
 std::string Series::basePath() const
 {
+    checkOpen();
     return getAttribute("basePath").get<std::string>();
 }
 
 Series &Series::setBasePath(std::string const &bp)
 {
+    checkOpen();
     switch (IOHandler()->m_standard)
     {
     case OpenpmdStandard::v_1_0_0:
@@ -269,11 +275,13 @@ Series &Series::setBasePath(std::string const &bp)
 
 std::string Series::meshesPath() const
 {
+    checkOpen();
     return getAttribute("meshesPath").get<std::string>();
 }
 
 Series &Series::setMeshesPath(std::string const &mp)
 {
+    checkOpen();
     auto &series = get();
     if (std::any_of(
             series.iterations.begin(),
@@ -295,6 +303,7 @@ Series &Series::setMeshesPath(std::string const &mp)
 
 std::vector<std::string> Series::availableDatasets()
 {
+    checkOpen();
     if (iterationEncoding() == IterationEncoding::variableBased &&
         IOHandler()->m_backendAccess == Access::READ_RANDOM_ACCESS)
     {
@@ -311,6 +320,7 @@ std::vector<std::string> Series::availableDatasets()
 
 bool Series::hasRankTableRead()
 {
+    checkOpen();
     if (access::writeOnly(IOHandler()->m_frontendAccess))
     {
         return false;
@@ -331,6 +341,7 @@ chunk_assignment::RankMeta Series::rankTable(bool collective)
 chunk_assignment::RankMeta Series::rankTable([[maybe_unused]] bool collective)
 #endif
 {
+    checkOpen();
     auto &series = get();
     auto &rankTable = series.m_rankTable;
     if (rankTable.m_bufferedRead.has_value())
@@ -472,6 +483,7 @@ chunk_assignment::RankMeta Series::rankTable([[maybe_unused]] bool collective)
 
 Series &Series::setRankTable(const std::string &myRankInfo)
 {
+    checkOpen();
     get().m_rankTable.m_rankTableSource =
         internal::SeriesData::SourceSpecifiedManually{myRankInfo};
     return *this;
@@ -607,11 +619,13 @@ void Series::flushRankTable(FlushLevel l, Attributable &attributable)
 
 std::string Series::particlesPath() const
 {
+    checkOpen();
     return getAttribute("particlesPath").get<std::string>();
 }
 
 Series &Series::setParticlesPath(std::string const &pp)
 {
+    checkOpen();
     auto &series = get();
     if (std::any_of(
             series.iterations.begin(),
@@ -633,23 +647,27 @@ Series &Series::setParticlesPath(std::string const &pp)
 
 std::string Series::author() const
 {
+    checkOpen();
     return getAttribute("author").get<std::string>();
 }
 
 Series &Series::setAuthor(std::string const &a)
 {
+    checkOpen();
     setAttribute("author", a);
     return *this;
 }
 
 std::string Series::software() const
 {
+    checkOpen();
     return getAttribute("software").get<std::string>();
 }
 
 Series &
 Series::setSoftware(std::string const &newName, std::string const &newVersion)
 {
+    checkOpen();
     setAttribute("software", newName);
     setAttribute("softwareVersion", newVersion);
     return *this;
@@ -657,45 +675,53 @@ Series::setSoftware(std::string const &newName, std::string const &newVersion)
 
 std::string Series::softwareVersion() const
 {
+    checkOpen();
     return getAttribute("softwareVersion").get<std::string>();
 }
 
 Series &Series::setSoftwareVersion(std::string const &sv)
 {
+    checkOpen();
     setAttribute("softwareVersion", sv);
     return *this;
 }
 
 std::string Series::date() const
 {
+    checkOpen();
     return getAttribute("date").get<std::string>();
 }
 
 Series &Series::setDate(std::string const &d)
 {
+    checkOpen();
     setAttribute("date", d);
     return *this;
 }
 
 std::string Series::softwareDependencies() const
 {
+    checkOpen();
     return getAttribute("softwareDependencies").get<std::string>();
 }
 
 Series &
 Series::setSoftwareDependencies(std::string const &newSoftwareDependencies)
 {
+    checkOpen();
     setAttribute("softwareDependencies", newSoftwareDependencies);
     return *this;
 }
 
 std::string Series::machine() const
 {
+    checkOpen();
     return getAttribute("machine").get<std::string>();
 }
 
 Series &Series::setMachine(std::string const &newMachine)
 {
+    checkOpen();
     setAttribute("machine", newMachine);
     return *this;
 }
@@ -744,11 +770,13 @@ Series &Series::setIterationFormat(std::string const &i)
 
 std::string Series::name() const
 {
+    checkOpen();
     return get().m_name;
 }
 
 Series &Series::setName(std::string const &n)
 {
+    checkOpen();
     auto &series = get();
     if (series.m_deferred_initialization)
     {
@@ -787,11 +815,13 @@ Series &Series::setName(std::string const &n)
 
 std::string Series::backend() const
 {
+    checkOpen();
     return IOHandler()->backendName();
 }
 
 std::string Series::backend()
 {
+    checkOpen();
     /* this activates the non-const call to IOHandler() */
     return IOHandler()->backendName();
 }
@@ -3406,8 +3436,18 @@ Series::operator bool() const
     return m_attri.operator bool();
 }
 
+void Series::checkOpen() const
+{
+    if (!*this)
+    {
+        throw error::WrongAPIUsage(
+            "[Series] Series is closed or not initialized.");
+    }
+}
+
 ReadIterations Series::readIterations()
 {
+    checkOpen();
     // Use private constructor instead of copy constructor to avoid
     // object slicing
     auto series = m_attri->asInternalCopyOf<Series>();
@@ -3566,16 +3606,17 @@ Snapshots Series::makeSynchronousSnapshots()
 
 void Series::parseBase()
 {
+    checkOpen();
     readIterations();
 }
 
 WriteIterations Series::writeIterations()
 {
+    checkOpen();
     auto const access = IOHandler()->m_frontendAccess;
     if (access != Access::CREATE_RANDOM_ACCESS &&
         access != Access::APPEND_RANDOM_ACCESS &&
-        access != Access::CREATE_LINEAR &&
-        access != Access::CREATE_RANDOM_ACCESS)
+        access != Access::CREATE_LINEAR)
     {
         throw error::WrongAPIUsage(
             "[Series::writeIterations()] May only be applied for access modes "
@@ -3587,6 +3628,10 @@ WriteIterations Series::writeIterations()
 
 void Series::close()
 {
+    if (!operator bool())
+    {
+        return;
+    }
     get().close();
     m_attri.reset();
 }
