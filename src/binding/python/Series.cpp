@@ -403,11 +403,14 @@ not possible once it has been closed.
     // Windows does not understand that it really is a template
 
     cl.def("__bool__", &Series::operator bool)
-        .def("__len__", [](Series const &s) {
-            if (!s)
-                throw error::WrongAPIUsage("[Series] Series is closed or not initialized.");
-            return s.iterations.size();
-        })
+        .def(
+            "__len__",
+            [](Series const &s) {
+                if (!s)
+                    throw error::WrongAPIUsage(
+                        "[Series] Series is closed or not initialized.");
+                return s.iterations.size();
+            })
         .def(
             "__repr__",
             [](Series const &s) {
