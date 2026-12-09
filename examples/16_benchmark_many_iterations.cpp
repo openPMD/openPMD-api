@@ -189,7 +189,14 @@ int main(int argc, char **argv)
     std::string mode = argc > 3 ? argv[3] : "both";
     IterationEncoding encoding =
         argc > 4 ? parseEncoding(argv[4]) : IterationEncoding::fileBased;
-    std::string config = argc > 5 ? argv[5] : "{}";
+    /*
+     * This benchmark is about the many_iterations optimization: enable it by
+     * default so that write-linear mode actually erases processed Iterations.
+     * Pass "{}" as the fifth argument to compare against the default linear
+     * write behavior, where Iterations are retained.
+     */
+    std::string config =
+        argc > 5 ? argv[5] : R"({"many_iterations": true})";
 
     if (mode == "write" || mode == "both")
     {
