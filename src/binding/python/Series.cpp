@@ -403,10 +403,21 @@ not possible once it has been closed.
     // Windows does not understand that it really is a template
 
     cl.def("__bool__", &Series::operator bool)
-        .def("__len__", [](Series const &s) { return s.iterations.size(); })
+        .def(
+            "__len__",
+            [](Series const &s) {
+                if (!s)
+                    throw error::WrongAPIUsage(
+                        "[Series] Series is closed or not initialized.");
+                return s.iterations.size();
+            })
         .def(
             "__repr__",
             [](Series const &s) {
+                if (!s)
+                {
+                    return std::string("<openPMD.Series (closed)>");
+                }
                 std::stringstream stream;
                 auto myPath = s.myPath();
                 stream << "<openPMD.Series at '" << myPath.filePath()
@@ -544,7 +555,10 @@ for that use case: When using IO steps, this call only ensures that the
 first step is parsed.)END"[1])
         .def(
             "write_iterations",
-            &Series::writeIterations,
+            [](Series &s) {
+                py::gil_scoped_release release;
+                return s.writeIterations();
+            },
             py::keep_alive<0, 1>(),
             R"END(
 Entry point to the writing end of the streaming API.
@@ -563,7 +577,10 @@ Look for the WriteIterations class for further documentation.
             )END")
         .def(
             "snapshots",
-            &Series::snapshots,
+            [](Series &s) {
+                py::gil_scoped_release release;
+                return s.snapshots();
+            },
             py::keep_alive<0, 1>(),
             "TODO FILL IN DOCUMENTATION");
 
