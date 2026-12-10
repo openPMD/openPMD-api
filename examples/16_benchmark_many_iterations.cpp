@@ -195,8 +195,7 @@ int main(int argc, char **argv)
      * Pass "{}" as the fifth argument to compare against the default linear
      * write behavior, where Iterations are retained.
      */
-    std::string config =
-        argc > 5 ? argv[5] : R"({"many_iterations": true})";
+    std::string config = argc > 5 ? argv[5] : R"({"many_iterations": true})";
 
     if (mode == "write" || mode == "both")
     {
