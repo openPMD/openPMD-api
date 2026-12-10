@@ -158,6 +158,9 @@ namespace internal
          * visits them, so that a Series with millions of Iterations does not
          * create millions of frontend objects up front.
          *
+         * This is still O(n) in the number of Iterations, but at a much lower
+         * constant factor. Use variable encoding for actual O(1).
+         *
          * Sorted in ascending order. Empty in non-lazy / non-file-based modes.
          */
         std::vector<IterationIndex_t> m_fileBasedIterationOrder;

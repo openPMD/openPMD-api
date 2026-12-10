@@ -1759,13 +1759,9 @@ void Series::readFileBased(
         series.m_filenameExtension);
 
     /*
-     * When lazily re-reading one Iteration that was previously discovered,
-     * use the cached file name instead of scanning the whole directory again.
+     * Use cached object.
      */
-    if (bool const useCachedDiscovery =
-            read_only_this_single_iteration.has_value() &&
-            !series.m_fileBasedIterationOrder.empty();
-        useCachedDiscovery)
+    if (read_only_this_single_iteration.has_value())
     {
         auto const index = *read_only_this_single_iteration;
         if (series.m_iterationFilenames.find(index) ==
@@ -1801,6 +1797,7 @@ void Series::readFileBased(
         IOHandler()->m_frontendAccess == Access::READ_LINEAR;
     if (lazyDiscovery)
     {
+        // going to fill this anew now
         series.m_fileBasedIterationOrder.clear();
     }
 
