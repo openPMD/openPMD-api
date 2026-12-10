@@ -10,6 +10,12 @@ Python 3.10 support is EOL and removed.
 Python 3.15 is now supported.
 Known limitation: free-threaded Python 3.15 (``3.15t``) on 32-bit platforms is not yet supported, because pybind11 3.1.0 and older break the NumPy 2.5.2+ interoperability there (`pybind11 #6200 <https://github.com/pybind/pybind11/pull/6200>`__).
 
+In linear access modes, Iterations are now erased from the Series once the iterator advances past them, including Iterations that were only implicitly closed.
+Retained ``Iteration`` handles to an erased Iteration become stale; calling ``Iteration::open()`` or ``Iteration::close()`` on them throws ``error::WrongAPIUsage``.
+The same applies to handles to the Iteration's descendants such as ``Mesh`` or ``RecordComponent`` handles: operations that need to navigate the hierarchy throw instead of dereferencing a detached parent.
+Re-acquire such Iterations via ``Series::snapshots()`` or ``Series::iterations``.
+The new ``many_iterations`` option additionally supports strictly increasing, single-pass linear workflows with very many, tiny Iterations.
+
 
 0.17.0
 ------

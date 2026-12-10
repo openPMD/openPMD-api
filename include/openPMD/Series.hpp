@@ -148,8 +148,18 @@ namespace internal
          * A file that we created anew is re-opened in Append mode to continue
          * writing data to it. Using `adios2.engine.parameters.FlattenSteps =
          * "ON"` is recommended in this case.
+         *
+         * The map's keys are sorted in ascending order. In linear read mode
+         * with file-based iteration encoding, the file system is scanned once
+         * and only the Iteration indices and their filenames are remembered
+         * here. Iteration objects are materialized lazily when the iterator
+         * visits them, so that a Series with millions of Iterations does not
+         * create millions of frontend objects up front.
+         *
+         * This is still O(n) in the number of Iterations, but at a much lower
+         * constant factor. Use variable encoding for actual O(1).
          */
-        std::unordered_map<IterationIndex_t, std::string> m_iterationFilenames;
+        std::map<IterationIndex_t, std::string> m_iterationFilenames;
         /**
          * Needed if reading a single iteration of a file-based series.
          * Users may specify the concrete filename of one iteration instead of
@@ -223,6 +233,28 @@ namespace internal
          */
         bool m_parseLazily = false;
         uint64_t m_hintLazyParsingAfterTimeout = 20; // seconds
+
+        /**
+         * Whether Iterations are discovered lazily from the file system in
+         * linear read mode instead of being materialized up front.
+         */
+        [[nodiscard]] bool lazyDiscovery() const;
+
+        /**
+         * Optimization flag for linear access modes (READ_LINEAR /
+         * CREATE_LINEAR / APPEND_LINEAR) with very many, tiny Iterations.
+         *
+         * When enabled, features that require remembering Iterations that
+         * have already been processed are disabled: Iterations may only be
+         * visited in strictly increasing index order and each at most once,
+         * closed Iterations may not be re-acquired, and the bookkeeping for
+         * detecting duplicates/out-of-order Iterations is not kept.
+         *
+         * Configured via the backend-independent JSON/TOML key
+         * `many_iterations` or the environment variable
+         * `OPENPMD_MANY_ITERATIONS`.
+         */
+        bool m_manyIterations = false;
 
         /**
          * In variable-based encoding, all backends except ADIOS2 can only write
@@ -968,6 +1000,23 @@ OPENPMD_private
      * into Series::iterations at that place.
      */
     iterations_iterator indexOf(Iteration const &);
+
+    /**
+     * Erase the given (closed) Iteration from Series::iterations in order to
+     * reclaim memory in linear workflows.
+     *
+     * The Iteration is *not* deleted from the backend (no DELETE_PATH is
+     * issued). Handles that still refer to it, as well as handles to any of its
+     * descendants, are invalidated: the Iteration's weak parent link is
+     * severed, so operations that need to navigate the hierarchy throw
+     * error::WrongAPIUsage instead of dereferencing a detached parent. The
+     * deferred DEREGISTER task enqueued when the Writable is destroyed carries
+     * the Writable's stable id, so reuse of its memory address cannot confuse
+     * it.
+     *
+     * @return iterator following the erased element.
+     */
+    iterations_iterator eraseIteration(iterations_iterator it);
 
     /**
      * @brief In step-based IO mode, begin or end an IO step for the given

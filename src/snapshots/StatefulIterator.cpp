@@ -101,8 +101,8 @@ StatefulIterator::SharedData::~SharedData()
 #if 0
     std::map<iteration_index_t, size_t> tmp;
     std::copy(
-        seen_iterations.begin(),
-        seen_iterations.end(),
+        seen_iterations.seen.begin(),
+        seen_iterations.seen.end(),
         std::inserter(tmp, tmp.begin()));
     std::cout << "SEEN ITERATIONS:\n";
     for(auto [it, step]: tmp)
@@ -273,20 +273,49 @@ auto StatefulIterator::turn_into_end_iterator(TypeOfEndIterator type) -> void
     }
 }
 
-namespace
+void StatefulIterator::SharedData::SeenIterations::track(
+    std::vector<Iteration::IterationIndex_t> &indexes,
+    size_t step,
+    bool many_iterations)
 {
-    auto restrict_to_unseen_iterations(
-        std::vector<Iteration::IterationIndex_t> &indexes,
-        std::unordered_map<Iteration::IterationIndex_t, size_t>
-            &seen_iterations,
-        size_t insert_into_step) -> void
+    if (many_iterations)
     {
+        /*
+         * `many_iterations` mode: Do not remember processed Iterations.
+         * Instead, require strictly increasing iteration indices so that
+         * Iterations can never repeat and therefore never need to be looked up
+         * again.
+         */
+        for (auto idx : indexes)
+        {
+            if (last_seen.has_value() && idx <= *last_seen)
+            {
+                throw error::WrongAPIUsage(
+                    "[StatefulIterator] Iteration " + std::to_string(idx) +
+                    " is not strictly larger than the previously processed "
+                    "Iteration " +
+                    std::to_string(*last_seen) +
+                    ". The Series was opened with `many_iterations = true`, "
+                    "which only supports strictly increasing iteration indices "
+                    "and visiting each Iteration at most once. Disable "
+                    "`many_iterations` for out-of-order or repeated "
+                    "Iterations.");
+            }
+            last_seen = idx;
+        }
+    }
+    else
+    {
+        /*
+         * If any Iteration in `indexes` is already known in `seen`, ignore it
+         * now. Otherwise, put it in `seen` now.
+         */
         for (auto vec_it = indexes.rbegin(); vec_it != indexes.rend();)
         {
-            auto map_it = seen_iterations.find(*vec_it);
-            if (map_it == seen_iterations.end())
+            auto map_it = seen.find(*vec_it);
+            if (map_it == seen.end())
             {
-                seen_iterations.emplace_hint(map_it, *vec_it, insert_into_step);
+                seen.emplace_hint(map_it, *vec_it, step);
                 ++vec_it;
             }
             else
@@ -299,7 +328,35 @@ namespace
             }
         }
     }
-} // namespace
+}
+
+void StatefulIterator::SharedData::SeenIterations::record(
+    Iteration::IterationIndex_t index, size_t step, bool many_iterations)
+{
+    if (many_iterations)
+    {
+        last_seen = index;
+    }
+    else
+    {
+        seen[index] = step;
+    }
+}
+
+std::optional<Iteration::IterationIndex_t>
+StatefulIterator::SharedData::SeenIterations::lastSeen(
+    bool many_iterations) const
+{
+    return many_iterations ? last_seen : std::nullopt;
+}
+
+auto StatefulIterator::track_seen_iterations(
+    std::vector<iteration_index_t> &indexes, size_t step) -> void
+{
+    auto &data = get();
+    data.seen_iterations.track(
+        indexes, step, data.series.get().m_manyIterations);
+}
 
 auto StatefulIterator::resetCurrentIterationToBegin(
     size_t num_skipped_iterations, std::vector<iteration_index_t> indexes)
@@ -309,8 +366,7 @@ auto StatefulIterator::resetCurrentIterationToBegin(
     data.currentStep.map_during_t(
         [&](CurrentStep::During_t &during) {
             during.step_count += num_skipped_iterations;
-            restrict_to_unseen_iterations(
-                indexes, data.seen_iterations, during.step_count);
+            track_seen_iterations(indexes, during.step_count);
             during.available_iterations_in_step = std::move(indexes);
             if (during.available_iterations_in_step.empty())
             {
@@ -327,8 +383,7 @@ auto StatefulIterator::resetCurrentIterationToBegin(
             switch (whereAmI)
             {
             case detail::CurrentStep::AtTheEdge::Begin: {
-                restrict_to_unseen_iterations(
-                    indexes, data.seen_iterations, num_skipped_iterations);
+                track_seen_iterations(indexes, num_skipped_iterations);
                 if (indexes.empty())
                 {
                     return std::nullopt;
@@ -397,6 +452,15 @@ auto StatefulIterator::reparse_possibly_deleted_iteration(iteration_index_t idx)
     auto &data = get();
     if (!data.series.iterations.contains(idx))
     {
+        if (data.series.iterationEncoding() == IterationEncoding::variableBased)
+        {
+            throw error::WrongAPIUsage(
+                "[StatefulIterator] Cannot re-access Iteration " +
+                std::to_string(idx) +
+                ": variable-based encoding relies on IO steps and consumed "
+                "steps can no longer be reparsed. Closed Iterations cannot be "
+                "re-opened in this setup.");
+        }
         withRWAccess(data.series.IOHandler()->m_seriesStatus, [&]() {
             switch (data.series.iterationEncoding())
             {
@@ -651,14 +715,15 @@ std::optional<StatefulIterator *> StatefulIterator::loopBody(Seek const &seek)
             {
                 currentIteration.close();
             }
-            // sic! only erase if the Iteration was explicitly closed from user
-            // code, don't implicitly sweep the iteration away from under the
-            // user
-            else if (
-                series.IOHandler()->m_frontendAccess == Access::READ_LINEAR)
+            // In linear read mode, reclaim the Iteration now that it is closed.
+            // This deliberately also covers the implicit close above, so that
+            // continuing to iterate keeps memory bounded even if the user did
+            // not call Iteration::close() explicitly. Retained handles are
+            // marked stale, but keep owning their detached data.
+            if (series.IOHandler()->m_frontendAccess == Access::READ_LINEAR)
             {
-                data.series.iterations.container().erase(
-                    *maybe_current_iteration);
+                data.series.eraseIteration(
+                    iterations.find(*maybe_current_iteration));
             }
         }
     }
@@ -792,38 +857,54 @@ void StatefulIterator::initIteratorFilebased()
 {
     auto &data = get();
     auto &series = data.series;
-    if (series.iterations.empty())
+    std::vector<iteration_index_t> indexes;
+    auto const &seriesData = series.get();
+    if (seriesData.lazyDiscovery())
+    {
+        indexes.reserve(seriesData.m_iterationFilenames.size());
+        std::transform(
+            seriesData.m_iterationFilenames.begin(),
+            seriesData.m_iterationFilenames.end(),
+            std::back_inserter(indexes),
+            [](auto const &pair) { return pair.first; });
+    }
+    else
+    {
+        indexes.reserve(series.iterations.size());
+        std::transform(
+            series.iterations.begin(),
+            series.iterations.end(),
+            std::back_inserter(indexes),
+            [](auto const &pair) { return pair.first; });
+    }
+    if (indexes.empty())
     {
         this->turn_into_end_iterator(TypeOfEndIterator::NoMoreIterationsInStep);
         return;
     }
-    std::vector<iteration_index_t> indexes;
-    indexes.reserve(series.iterations.size());
-    std::transform(
-        series.iterations.begin(),
-        series.iterations.end(),
-        std::back_inserter(indexes),
-        [](auto const &pair) { return pair.first; });
-    auto it = series.iterations.begin();
-    auto end = series.iterations.end();
-    for (; it != end; ++it)
+    std::optional<iteration_index_t> firstIteration;
+    for (auto index : indexes)
     {
         try
         {
-            it->second.open();
+            // In lazy file-based mode, the Iteration might not have been
+            // materialized yet.
+            reparse_possibly_deleted_iteration(index);
+            series.iterations.at(index).open();
+            firstIteration = index;
             break;
         }
         catch (error::ReadError const &err)
         {
-            std::cerr << "[StatefulIterator] Cannot read iteration '"
-                      << it->first << "' and will skip it due to read error:\n"
+            std::cerr << "[StatefulIterator] Cannot read iteration '" << index
+                      << "' and will skip it due to read error:\n"
                       << err.what() << std::endl;
         }
     }
-    if (it != end)
+    if (firstIteration.has_value())
     {
         data.currentStep =
-            CurrentStep::During_t{0, it->first, std::move(indexes)};
+            CurrentStep::During_t{0, *firstIteration, std::move(indexes)};
     }
     else
     {
@@ -853,7 +934,7 @@ void StatefulIterator::deactivateDeadIteration(iteration_index_t index)
     }
     break;
     }
-    data.series.iterations.container().erase(index);
+    data.series.eraseIteration(data.series.iterations.find(index));
 }
 
 StatefulIterator &StatefulIterator::operator++()

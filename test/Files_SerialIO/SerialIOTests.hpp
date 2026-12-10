@@ -44,3 +44,7 @@ namespace file_state_lifetime
 {
 auto file_state_lifetime() -> void;
 }
+namespace stale_child_handles_linear
+{
+auto test(std::string const &ext) -> void;
+}

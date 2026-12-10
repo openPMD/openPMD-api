@@ -22,6 +22,7 @@
 
 #include "openPMD/IO/AbstractIOHandler.hpp"
 #include "openPMD/IO/InvalidatableFile.hpp"
+#include "openPMD/backend/WritableId.hpp"
 
 #include <memory>
 #include <string>
@@ -113,7 +114,7 @@ class Writable final
     friend class internal::ScientificDefaults;
 
 private:
-    Writable(internal::AttributableData *);
+    Writable();
 
 public:
     ~Writable();
@@ -122,6 +123,35 @@ public:
     Writable(Writable &&other) = delete;
     Writable &operator=(Writable const &other) = delete;
     Writable &operator=(Writable &&other) = delete;
+
+    /** Stable identity of this Writable.
+     *
+     * Unlike the address of the object, this identifier is never reused, so
+     * deferred tasks may safely refer to it even after the Writable has been
+     * destroyed.
+     */
+    WritableId id() const noexcept
+    {
+        return m_id;
+    }
+
+    /** Parent Writable, or nullptr if this is the root (Series) or detached.
+     *
+     * The parent link is stored as a weak pointer only. Callers must not
+     * assume that the returned pointer keeps the parent alive; it is valid as
+     * long as the hierarchy is alive, which is the only situation in which the
+     * backends and hierarchy traversal operate on it.
+     */
+    Writable *parent() const;
+
+    /** Non-owning owner of this Writable, or throws if the owner is gone.
+     *
+     * The returned pointer is valid only while the owning AttributableData
+     * wrapper is alive. It is a raw pointer on purpose: the weak link is
+     * backed by a non-owning tag, so a shared_ptr here would misleadingly
+     * suggest ownership.
+     */
+    internal::AttributableData *attributable() const;
 
     /** Flush the corresponding Series object
      *
@@ -155,12 +185,21 @@ OPENPMD_private
     std::shared_ptr<std::optional<std::unique_ptr<AbstractIOHandler>>>
         IOHandler = nullptr;
     /*
-     * Link to the containing Attributable.
-     * If multiple Attributables share the same Writable, then the creating one.
-     * (See SharedAttributableData)
+     * Weak hierarchy links.
+     *
+     * The former raw parent and owner pointers have been removed: they were
+     * second sources of truth that could diverge from the weak links.
+     * m_weakOwner points at the AttributableData wrapper that owns this
+     * Writable, so it carries both the shared data object and its derived
+     * type. m_weakParent points at the parent SharedAttributableData;
+     * parent() derives the raw parent pointer on demand.
+     *
+     * Note that we cheat a little bit with m_weakOwner, check
+     * internal::AttributableData::m_ownerAlias for further info. m_weakParent
+     * is legit tho.
      */
-    internal::AttributableData *attributable = nullptr;
-    Writable *parent = nullptr;
+    std::weak_ptr<internal::AttributableData> m_weakOwner;
+    std::weak_ptr<internal::SharedAttributableData> m_weakParent;
 
     /** Tracks if there are unwritten changes for this specific Writable.
      *
@@ -201,5 +240,10 @@ OPENPMD_private
      *
      */
     bool written = false;
+    /**
+     * Stable, process-unique identity. Assigned once at construction and never
+     * reused, unlike the address of this object.
+     */
+    WritableId const m_id;
 };
 } // namespace openPMD

@@ -710,7 +710,7 @@ https://openpmd-api.readthedocs.io/en/latest/usage/concepts.html#iteration-and-s
 void ADIOS2IOHandlerImpl::createFile(
     Writable *writable, Parameter<Operation::CREATE_FILE> const &parameters)
 {
-    if (writable->parent)
+    if (writable->parent())
     {
         throw std::runtime_error(
             "CREATE_FILE only allowed for root-level objects");
@@ -1094,7 +1094,7 @@ void ADIOS2IOHandlerImpl::openFile(
             "Supplied directory is not valid: " + m_handler->directory);
     }
 
-    if (writable->parent)
+    if (writable->parent())
     {
         throw std::runtime_error(
             "OPEN_FILE only allowed for root-level objects");
@@ -1186,7 +1186,7 @@ void ADIOS2IOHandlerImpl::openPath(
     /* Sanitize path */
     auto &file = refreshFileFromParent(writable, /* preferParentFile = */ true);
     std::string prefix =
-        filePositionToString(*setAndGetFilePosition(writable->parent));
+        filePositionToString(*setAndGetFilePosition(writable->parent()));
     std::string suffix = auxiliary::removeSlashes(parameters.path);
     std::string infix =
         suffix.empty() || auxiliary::ends_with(prefix, '/') ? "" : "/";
@@ -2077,39 +2077,6 @@ void ADIOS2IOHandlerImpl::advance(
                 *parameters.status = AdvanceStatus::RANDOMACCESS;
             }},
         parameters.mode);
-}
-
-void ADIOS2IOHandlerImpl::closePath(
-    Writable *writable, Parameter<Operation::CLOSE_PATH> const &)
-{
-    VERIFY_ALWAYS(
-        writable->written,
-        "[ADIOS2] Cannot close a path that has not been written yet.");
-    if (access::readOnly(m_handler->m_backendAccess))
-    {
-        // nothing to do
-        return;
-    }
-    auto &file =
-        refreshFileFromParent(writable, /* preferParentFile = */ false);
-    auto &fileData = getFileData(*file, IfFileNotOpen::ThrowError);
-    if (!fileData.optimizeAttributesStreaming)
-    {
-        return;
-    }
-    auto position = setAndGetFilePosition(writable);
-    auto positionString = filePositionToString(*position);
-    VERIFY(
-        !auxiliary::ends_with(positionString, '/'),
-        "[ADIOS2] Position string has unexpected format. This is a bug "
-        "in the openPMD API.");
-
-    for (auto const &attr :
-         fileData.availableAttributesPrefixed(positionString))
-    {
-        fileData.m_IO.RemoveAttribute(
-            std::string(positionString).append("/").append(attr));
-    }
 }
 
 void ADIOS2IOHandlerImpl::availableChunks(

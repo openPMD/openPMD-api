@@ -1691,7 +1691,7 @@ void Series::flushGorVBased(
             case IO::HasBeenOpened:
                 if (!it->second.written())
                 {
-                    it->second.parent() = getWritable(&series.iterations);
+                    it->second.setParentLink(*getWritable(&series.iterations));
                     series.m_currentlyActiveIterations.emplace(it->first);
                 }
                 switch (iterationEncoding())
@@ -1758,11 +1758,47 @@ void Series::readFileBased(
         series.m_filenamePostfix,
         series.m_filenameExtension);
 
+    /*
+     * Use cached object.
+     */
+    if (read_only_this_single_iteration.has_value())
+    {
+        auto const index = *read_only_this_single_iteration;
+        if (series.m_iterationFilenames.find(index) ==
+            series.m_iterationFilenames.end())
+        {
+            throw error::ReadError(
+                error::AffectedObject::File,
+                error::Reason::NotFound,
+                {},
+                "Iteration " + std::to_string(index) +
+                    " is not part of this file-based Series.");
+        }
+        Iteration &iteration = series.iterations[index];
+        iteration.deferParseAccess({std::to_string(index), index, true});
+        iteration.get().m_closed = internal::CloseStatus::ParseAccessDeferred;
+        iteration.runDeferredParseAccess();
+        return;
+    }
+
+    /*
+     * In linear read mode, only remember the discovered Iteration indices and
+     * materialize Iteration objects on demand. This keeps the number of
+     * frontend Iterations proportional to the currently open ones instead of
+     * the total number of files.
+     * Limits: the directory is still scanned in full below, and
+     * m_iterationFilenames remains O(number of Iterations). Hence
+     * series.iterations no longer contains all Iterations in this mode.
+     * User-facing: enumerate via Series::snapshots() instead of iterating
+     * series.iterations directly, whose contents are only partial here.
+     */
+    bool const lazyDiscovery = series.lazyDiscovery();
+
     int padding = autoDetectPadding(
         isPartOfSeries,
         IOHandler()->directory,
         // foreach found file with `filename` and `index`:
-        [&series, &read_only_this_single_iteration](
+        [&series, &read_only_this_single_iteration, lazyDiscovery](
             std::string const &filename, Match const &match) {
             auto index = match.iteration;
             if (read_only_this_single_iteration.has_value() &&
@@ -1770,13 +1806,17 @@ void Series::readFileBased(
             {
                 return;
             }
-            Iteration &i = series.iterations[index];
             series.m_iterationFilenames[index] =
                 cleanFilename(filename, series.m_filenameExtension).body;
-            i.deferParseAccess({std::to_string(index), index, true});
+            if (!lazyDiscovery)
+            {
+                Iteration &i = series.iterations[index];
+                i.deferParseAccess({std::to_string(index), index, true});
+            }
         });
 
-    if (series.iterations.empty())
+    if (series.iterations.empty() &&
+        (!lazyDiscovery || series.m_iterationFilenames.empty()))
     {
         /* Frontend access type might change during Series::read() to allow
          * parameter modification. Backend access type stays unchanged for the
@@ -1821,36 +1861,73 @@ void Series::readFileBased(
     std::vector<decltype(Series::iterations)::key_type> unparseableIterations;
     if (series.m_parseLazily)
     {
-        for (auto &iteration : series.iterations)
-        {
-            iteration.second.get().m_closed =
-                internal::CloseStatus::ParseAccessDeferred;
-        }
         // open the first iteration, just to parse Series attributes
         bool atLeastOneIterationSuccessful = false;
         std::optional<error::ReadError> forwardFirstError;
-        for (auto &pair : series.iterations)
-        {
-            if (read_only_this_single_iteration.has_value() &&
-                *read_only_this_single_iteration != pair.first)
+        auto tryParse =
+            [&readIterationEagerly, &unparseableIterations, &forwardFirstError](
+                Iteration &iteration,
+                decltype(Series::iterations)::key_type const &index) -> bool {
+            iteration.get().m_closed =
+                internal::CloseStatus::ParseAccessDeferred;
+            if (auto error = readIterationEagerly(iteration); error)
             {
-                continue;
-            }
-            if (auto error = readIterationEagerly(pair.second); error)
-            {
-                std::cerr << "Cannot read iteration '" << pair.first
+                std::cerr << "Cannot read iteration '" << index
                           << "' and will skip it due to read error:\n"
                           << error->what() << std::endl;
-                unparseableIterations.push_back(pair.first);
+                unparseableIterations.push_back(index);
                 if (!forwardFirstError.has_value())
                 {
                     forwardFirstError = std::move(error);
                 }
+                return false;
             }
-            else
+            return true;
+        };
+        if (lazyDiscovery)
+        {
+            for (auto const &entry : series.m_iterationFilenames)
             {
-                atLeastOneIterationSuccessful = true;
-                break;
+                auto index = entry.first;
+                Iteration &iteration = series.iterations[index];
+                iteration.deferParseAccess(
+                    {std::to_string(index), index, true});
+                if (tryParse(iteration, index))
+                {
+                    atLeastOneIterationSuccessful = true;
+                    break;
+                }
+            }
+        }
+        else
+        {
+            for (auto &iteration : series.iterations)
+            {
+                /*
+                 * When re-reading a single Iteration, only reset the close
+                 * status of that Iteration. Sibling Iterations that are still
+                 * present in the Series must not be touched.
+                 */
+                if (read_only_this_single_iteration.has_value() &&
+                    *read_only_this_single_iteration != iteration.first)
+                {
+                    continue;
+                }
+                iteration.second.get().m_closed =
+                    internal::CloseStatus::ParseAccessDeferred;
+            }
+            for (auto &pair : series.iterations)
+            {
+                if (read_only_this_single_iteration.has_value() &&
+                    *read_only_this_single_iteration != pair.first)
+                {
+                    continue;
+                }
+                if (tryParse(pair.second, pair.first))
+                {
+                    atLeastOneIterationSuccessful = true;
+                    break;
+                }
             }
         }
         if (!atLeastOneIterationSuccessful)
@@ -1942,6 +2019,7 @@ void Series::readFileBased(
     for (auto index : unparseableIterations)
     {
         series.iterations.container().erase(index);
+        series.m_iterationFilenames.erase(index);
     }
 
     if (padding > 0)
@@ -1974,7 +2052,7 @@ void Series::readOneIterationFileBased(std::string const &filePath)
     fOpen.name = filePath;
     IOHandler()->enqueue(IOTask(this, fOpen));
     IOHandler()->flush(internal::defaultFlushParams);
-    series.iterations.parent() = getWritable(this);
+    series.iterations.setParentLink(*getWritable(this));
 
     readBase();
 
@@ -2647,10 +2725,33 @@ Series::iterations_iterator Series::indexOf(Iteration const &iteration)
     }
     else
     {
-        throw error::Internal(
-            "Iteration " + std::to_string(*idx) +
-            " no longer known by the Series?");
+        throw error::WrongAPIUsage(
+            "[Iteration] Handle to Iteration " + std::to_string(*idx) +
+            " is no longer part of its Series. It may have been erased or "
+            "removed. Re-acquire it via Series::snapshots() or "
+            "Series::iterations instead of reusing the old handle.");
     }
+}
+
+Series::iterations_iterator Series::eraseIteration(iterations_iterator it)
+{
+    if (it == iterations.end())
+    {
+        return it;
+    }
+    // Mark all handles that share this Iteration's data as stale.
+    it->second.get().m_erased = true;
+    /*
+     * Sever the weak parent link. Handles to the Iteration and its descendants
+     * that are kept alive by user code then fail to navigate up to the Series,
+     * even if they keep the intermediate hierarchy nodes alive. The raw parent
+     * link is left in place for the backends and for verbose logging.
+     */
+    it->second.writable().m_weakParent.reset();
+    // Memory-only erase: deliberately bypass Container::erase, which would
+    // enqueue a DELETE_PATH operation and delete data from the backend.
+    auto next = iterations.container().erase(it);
+    return next;
 }
 
 AdvanceStatus Series::advance(
@@ -3208,6 +3309,11 @@ void Series::parseJsonOptions(TracingJSON &options, ParsedInput &input)
         "OPENPMD_HINT_LAZY_PARSING_TIMEOUT");
     getJsonOption<bool>(
         options,
+        "many_iterations",
+        series.m_manyIterations,
+        "OPENPMD_MANY_ITERATIONS");
+    getJsonOption<bool>(
+        options,
         "verify_homogeneous_extents",
         input.verify_homogeneous_extents,
         "OPENPMD_VERIFY_HOMOGENEOUS_EXTENTS");
@@ -3297,6 +3403,13 @@ void Series::parseJsonOptions(TracingJSON &options, ParsedInput &input)
 
 namespace internal
 {
+    bool SeriesData::lazyDiscovery() const
+    {
+        auto const &ioHandler = (*this)->m_writable.IOHandler;
+        return m_parseLazily && ioHandler && ioHandler->has_value() &&
+            (**ioHandler)->m_frontendAccess == Access::READ_LINEAR;
+    }
+
     SeriesData::~SeriesData()
     {
         // we must not throw in a destructor
@@ -3884,7 +3997,7 @@ namespace debug
                 while (current)
                 {
                     ++indent;
-                    current = current->parent;
+                    current = current->parent();
                 }
             }
             auto make_indent = [&]() {
