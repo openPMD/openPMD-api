@@ -1786,20 +1786,13 @@ void Series::readFileBased(
      * materialize Iteration objects on demand. This keeps the number of
      * frontend Iterations proportional to the currently open ones instead of
      * the total number of files.
-     * Limits: the directory is still scanned in full below, and the index
-     * list plus m_iterationFilenames remain O(number of Iterations). Hence
+     * Limits: the directory is still scanned in full below, and
+     * m_iterationFilenames remains O(number of Iterations). Hence
      * series.iterations no longer contains all Iterations in this mode.
      * User-facing: enumerate via Series::snapshots() instead of iterating
      * series.iterations directly, whose contents are only partial here.
      */
-    bool const lazyDiscovery = series.m_parseLazily &&
-        !read_only_this_single_iteration.has_value() &&
-        IOHandler()->m_frontendAccess == Access::READ_LINEAR;
-    if (lazyDiscovery)
-    {
-        // going to fill this anew now
-        series.m_fileBasedIterationOrder.clear();
-    }
+    bool const lazyDiscovery = series.lazyDiscovery();
 
     int padding = autoDetectPadding(
         isPartOfSeries,
@@ -1815,25 +1808,15 @@ void Series::readFileBased(
             }
             series.m_iterationFilenames[index] =
                 cleanFilename(filename, series.m_filenameExtension).body;
-            if (lazyDiscovery)
-            {
-                series.m_fileBasedIterationOrder.push_back(index);
-            }
-            else
+            if (!lazyDiscovery)
             {
                 Iteration &i = series.iterations[index];
                 i.deferParseAccess({std::to_string(index), index, true});
             }
         });
 
-    if (lazyDiscovery)
-    {
-        auto &order = series.m_fileBasedIterationOrder;
-        std::sort(order.begin(), order.end());
-        order.erase(std::unique(order.begin(), order.end()), order.end());
-    }
-
-    if (series.iterations.empty() && series.m_fileBasedIterationOrder.empty())
+    if (series.iterations.empty() &&
+        (!lazyDiscovery || series.m_iterationFilenames.empty()))
     {
         /* Frontend access type might change during Series::read() to allow
          * parameter modification. Backend access type stays unchanged for the
@@ -1903,8 +1886,9 @@ void Series::readFileBased(
         };
         if (lazyDiscovery)
         {
-            for (auto index : series.m_fileBasedIterationOrder)
+            for (auto const &entry : series.m_iterationFilenames)
             {
+                auto index = entry.first;
                 Iteration &iteration = series.iterations[index];
                 iteration.deferParseAccess(
                     {std::to_string(index), index, true});
@@ -2035,9 +2019,6 @@ void Series::readFileBased(
     for (auto index : unparseableIterations)
     {
         series.iterations.container().erase(index);
-        auto &order = series.m_fileBasedIterationOrder;
-        order.erase(
-            std::remove(order.begin(), order.end(), index), order.end());
         series.m_iterationFilenames.erase(index);
     }
 
@@ -3422,6 +3403,13 @@ void Series::parseJsonOptions(TracingJSON &options, ParsedInput &input)
 
 namespace internal
 {
+    bool SeriesData::lazyDiscovery() const
+    {
+        auto const &ioHandler = (*this)->m_writable.IOHandler;
+        return m_parseLazily && ioHandler && ioHandler->has_value() &&
+            (**ioHandler)->m_frontendAccess == Access::READ_LINEAR;
+    }
+
     SeriesData::~SeriesData()
     {
         // we must not throw in a destructor

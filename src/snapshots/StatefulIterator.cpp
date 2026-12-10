@@ -858,10 +858,15 @@ void StatefulIterator::initIteratorFilebased()
     auto &data = get();
     auto &series = data.series;
     std::vector<iteration_index_t> indexes;
-    auto const &lazyOrder = series.get().m_fileBasedIterationOrder;
-    if (!lazyOrder.empty())
+    auto const &seriesData = series.get();
+    if (seriesData.lazyDiscovery())
     {
-        indexes = lazyOrder;
+        indexes.reserve(seriesData.m_iterationFilenames.size());
+        std::transform(
+            seriesData.m_iterationFilenames.begin(),
+            seriesData.m_iterationFilenames.end(),
+            std::back_inserter(indexes),
+            [](auto const &pair) { return pair.first; });
     }
     else
     {

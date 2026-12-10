@@ -148,22 +148,18 @@ namespace internal
          * A file that we created anew is re-opened in Append mode to continue
          * writing data to it. Using `adios2.engine.parameters.FlattenSteps =
          * "ON"` is recommended in this case.
-         */
-        std::unordered_map<IterationIndex_t, std::string> m_iterationFilenames;
-
-        /**
-         * In linear read mode with file-based iteration encoding, the file
-         * system is scanned once and only the Iteration indices are remembered
+         *
+         * The map's keys are sorted in ascending order. In linear read mode
+         * with file-based iteration encoding, the file system is scanned once
+         * and only the Iteration indices and their filenames are remembered
          * here. Iteration objects are materialized lazily when the iterator
          * visits them, so that a Series with millions of Iterations does not
          * create millions of frontend objects up front.
          *
          * This is still O(n) in the number of Iterations, but at a much lower
          * constant factor. Use variable encoding for actual O(1).
-         *
-         * Sorted in ascending order. Empty in non-lazy / non-file-based modes.
          */
-        std::vector<IterationIndex_t> m_fileBasedIterationOrder;
+        std::map<IterationIndex_t, std::string> m_iterationFilenames;
         /**
          * Needed if reading a single iteration of a file-based series.
          * Users may specify the concrete filename of one iteration instead of
@@ -237,6 +233,12 @@ namespace internal
          */
         bool m_parseLazily = false;
         uint64_t m_hintLazyParsingAfterTimeout = 20; // seconds
+
+        /**
+         * Whether Iterations are discovered lazily from the file system in
+         * linear read mode instead of being materialized up front.
+         */
+        [[nodiscard]] bool lazyDiscovery() const;
 
         /**
          * Optimization flag for linear access modes (READ_LINEAR /
