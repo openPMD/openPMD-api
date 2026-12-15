@@ -26,10 +26,39 @@
 
 #include <stdexcept>
 
+#include <atomic>
+
 namespace openPMD
 {
-Writable::Writable(internal::AttributableData *a) : attributable{a}
+namespace
+{
+    WritableId nextWritableId()
+    {
+        static std::atomic<WritableId> counter{0};
+        return counter.fetch_add(1, std::memory_order_relaxed);
+    }
+} // namespace
+
+Writable::Writable() : m_id{nextWritableId()}
 {}
+
+Writable *Writable::parent() const
+{
+    auto parent = m_weakParent.lock();
+    return parent ? &parent->m_writable : nullptr;
+}
+
+internal::AttributableData *Writable::attributable() const
+{
+    auto owner = m_weakOwner.lock();
+    if (!owner)
+    {
+        throw error::Internal(
+            "[Writable] Internal error: Writable has no owning "
+            "AttributableData.");
+    }
+    return owner.get();
+}
 
 Writable::~Writable()
 {
@@ -43,12 +72,12 @@ Writable::~Writable()
         return;
     }
     /*
-     * Enqueueing a pointer to this object, which is now being deleted.
-     * The DEREGISTER task must not dereference the pointer, but only use it to
-     * remove references to this object from internal data structures.
+     * Enqueueing a pointer to this object, which is now being deleted, for
+     * verbose logging only. The DEREGISTER task must not dereference it, and
+     * identifies this Writable solely by its stable id.
      */
     (*optional)->enqueue(
-        IOTask(this, Parameter<Operation::DEREGISTER>(parent)));
+        IOTask(this, Parameter<Operation::DEREGISTER>(parent(), this->id())));
 }
 
 template <bool flush_entire_series>
@@ -67,8 +96,7 @@ template <bool flush_entire_series>
 void Writable::seriesFlush(
     internal::FlushParams const &flushParams, bool flush_io_handler)
 {
-    Attributable impl;
-    impl.setData({attributable, [](auto const *) {}});
+    Attributable impl = attributable()->asInternalCopyOf<Attributable>();
     auto [iteration_internal, series_internal] = impl.containingIteration();
     if (iteration_internal)
     {

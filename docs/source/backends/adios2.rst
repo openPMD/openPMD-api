@@ -187,7 +187,8 @@ An openPMD group ``<group>`` is present if:
 This feature can be activated via the JSON/TOML key ``adios2.use_group_table = true`` or via the environment variable ``OPENPMD2_ADIOS2_USE_GROUP_TABLE=1``.
 It is fully backward-compatible with the old layout of openPMD in ADIOS2 and mostly forward-compatible (except the support for steps).
 
-The variable-based encoding of openPMD automatically activates the group table feature.
+The variable-based encoding of openPMD automatically activates the group table feature, except in ``many_iterations`` mode, where it is disabled by default.
+An explicit ``adios2.use_group_table`` setting takes precedence.
 
 Memory usage
 ------------

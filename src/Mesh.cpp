@@ -472,7 +472,7 @@ void Mesh::flush_impl(
                 IOHandler()->enqueue(IOTask(this, pCreate));
                 for (auto &comp : *this)
                 {
-                    comp.second.parent() = &this->writable();
+                    comp.second.setParentLink(this->writable());
                     comp.second.flush(comp.first, flushParams);
                 }
             }

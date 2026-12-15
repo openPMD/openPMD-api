@@ -220,7 +220,7 @@ AbstractIOHandlerImplCommon<IOHandler_t, FilePositionType>::
     refreshFileFromParent(Writable *writable, bool preferParentFile)
 {
     auto getFileFromParent = [writable, this]() -> internal::SharedFileState & {
-        auto search = writable->parent;
+        auto search = writable->parent();
         if (!search)
         {
             throw std::runtime_error(
@@ -228,29 +228,29 @@ AbstractIOHandlerImplCommon<IOHandler_t, FilePositionType>::
         }
         while (!search->fileState.has_value())
         {
-            if (!search->parent)
+            if (!search->parent())
             {
                 throw std::runtime_error(
                     "[refreshFileFromParent] No active file in the ancestors.");
             }
-            search = search->parent;
+            search = search->parent();
         }
         auto &file = search->fileState;
-        search = writable->parent;
+        search = writable->parent();
         while (!search->fileState.has_value())
         {
-            if (!search->parent)
+            if (!search->parent())
             {
                 throw std::runtime_error(
                     "[refreshFileFromParent] No active file in the ancestors.");
             }
             search->fileState = file;
-            search = search->parent;
+            search = search->parent();
         }
         associateWithFile(writable, file);
         return file;
     };
-    if (preferParentFile && writable->parent)
+    if (preferParentFile && writable->parent())
     {
         return getFileFromParent();
     }
@@ -260,7 +260,7 @@ AbstractIOHandlerImplCommon<IOHandler_t, FilePositionType>::
         {
             return writable->fileState;
         }
-        else if (writable->parent)
+        else if (writable->parent())
         {
             return getFileFromParent();
         }
@@ -282,9 +282,9 @@ auto AbstractIOHandlerImplCommon<IOHandlerImpl_t, FilePositionType>::
     {
         new_pos = writable->abstractFilePosition;
     }
-    else if (writable->parent)
+    else if (writable->parent())
     {
-        new_pos = writable->parent->abstractFilePosition;
+        new_pos = writable->parent()->abstractFilePosition;
     }
     else
     { // we are root

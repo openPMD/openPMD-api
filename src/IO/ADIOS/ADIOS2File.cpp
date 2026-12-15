@@ -385,6 +385,18 @@ std::optional<size_t> const &ADIOS2File::stepSelection() const
 
 void ADIOS2File::configure_IO_Read()
 {
+    if (m_impl->m_handler->m_manyIterations &&
+        m_impl->m_handler->m_encoding == IterationEncoding::variableBased &&
+        access::linear(m_impl->m_handler->m_frontendAccess))
+    {
+        /*
+         * `many_iterations` assumes homogeneous metadata, so only query the
+         * available attribute/variable names once instead of on every step.
+         */
+        m_attributes.m_staticMetadata = true;
+        m_variables.variables_are_static = true;
+    }
+
     bool upfrontParsing = supportsUpfrontParsing(
         m_impl->m_handler->m_backendAccess, m_impl->m_engineType);
     PerstepParsing perstepParsing = supportsPerstepParsing(
@@ -457,21 +469,14 @@ void ADIOS2File::configure_IO_Read()
 
 void ADIOS2File::configure_IO_Write()
 {
-    optimizeAttributesStreaming =
-        // Also, it should only be done when truly streaming, not
-        // when using a disk-based engine that behaves like a
-        // streaming engine (otherwise attributes might vanish)
-        nonpersistentEngine(m_impl->m_engineType);
-
     streamStatus = StreamStatus::OutsideOfStep;
 }
 
 void ADIOS2File::configure_IO()
 {
-    // step/variable-based iteration encoding requires use of group tables
-    // but the group table feature is available only in ADIOS2 >= v2.9
-    // use old layout to support at least one single iteration otherwise
-    // these properties are inferred from the opened dataset in read mode
+    // The group table feature is available only in ADIOS2 >= v2.9. Use the
+    // old layout to support at least one single iteration otherwise. These
+    // properties are inferred from the opened dataset in read mode.
     if (writeOnly(m_mode))
     {
         if (!m_impl->m_useGroupTable.has_value())
@@ -479,6 +484,16 @@ void ADIOS2File::configure_IO()
             switch (m_impl->m_handler->m_encoding)
             {
             case IterationEncoding::variableBased:
+                /*
+                 * `many_iterations` assumes homogeneous iteration metadata,
+                 * so the per-step group table is unnecessary. File-based
+                 * encoding already uses a new file per iteration. Group-based
+                 * encoding is legacy and keeps the group table.
+                 */
+                m_impl->m_useGroupTable = m_impl->m_handler->m_manyIterations
+                    ? UseGroupTable::No
+                    : UseGroupTable::Yes;
+                break;
             case IterationEncoding::groupBased:
                 m_impl->m_useGroupTable = UseGroupTable::Yes;
                 break;
@@ -1400,7 +1415,7 @@ void ADIOS2File::markActive(Writable *writable)
                     /* separator = */ "/",
                     /* allowModification = */ true);
                 m_pathsMarkedAsActive.emplace(writable);
-                writable = writable->parent;
+                writable = writable->parent();
             } while (writable &&
                      m_pathsMarkedAsActive.find(writable) ==
                          m_pathsMarkedAsActive.end());

@@ -962,7 +962,7 @@ void JSONIOHandlerImpl::openPath(
 {
     refreshFileFromParent(writable, /* preferParentFile = */ true);
 
-    nlohmann::json *j = &obtainJsonContents(writable->parent);
+    nlohmann::json *j = &obtainJsonContents(writable->parent());
 
     std::string path = parameters.path;
     /* Sanitize:
@@ -983,7 +983,7 @@ void JSONIOHandlerImpl::openDataset(
 {
     refreshFileFromParent(writable, /* preferParentFile = */ true);
     auto name = removeSlashes(parameters.name);
-    auto &datasetJson = obtainJsonContents(writable->parent)[name];
+    auto &datasetJson = obtainJsonContents(writable->parent())[name];
     /*
      * If the dataset has been opened previously, the path needs not be
      * set again.

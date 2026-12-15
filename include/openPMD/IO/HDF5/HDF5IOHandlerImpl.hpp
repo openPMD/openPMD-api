@@ -22,6 +22,7 @@
 #pragma once
 
 #include "openPMD/IO/AbstractIOHandler.hpp"
+#include "openPMD/backend/WritableId.hpp"
 #include "openPMD/config.hpp"
 #if openPMD_HAVE_HDF5
 #include "openPMD/IO/AbstractIOHandlerImpl.hpp"
@@ -84,7 +85,9 @@ public:
     deregister(Writable *, Parameter<Operation::DEREGISTER> const &) override;
     void touch(Writable *, Parameter<Operation::TOUCH> const &) override;
 
-    std::unordered_map<Writable *, std::string> m_fileNames;
+    // Keyed by Writable::id() (stable across destruction) instead of the
+    // Writable address.
+    std::unordered_map<WritableId, std::string> m_fileNames;
     std::unordered_map<std::string, hid_t> m_fileNamesWithID;
 
     std::unordered_set<hid_t> m_openFileIDs;

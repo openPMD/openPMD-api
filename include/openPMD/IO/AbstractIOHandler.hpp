@@ -377,6 +377,7 @@ public:
     IterationEncoding m_encoding = IterationEncoding::groupBased;
     OpenpmdStandard m_standard = auxiliary::parseStandard(getStandardDefault());
     bool m_verify_homogeneous_extents = true;
+    bool m_manyIterations = false;
 }; // AbstractIOHandler
 
 } // namespace openPMD

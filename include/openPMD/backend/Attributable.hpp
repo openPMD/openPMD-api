@@ -66,7 +66,7 @@ namespace internal
         friend class openPMD::Attributable;
 
     public:
-        SharedAttributableData(AttributableData *);
+        SharedAttributableData() = default;
         SharedAttributableData(SharedAttributableData const &) = delete;
         SharedAttributableData(SharedAttributableData &&) = delete;
         virtual ~SharedAttributableData() = default;
@@ -188,6 +188,24 @@ namespace internal
                     "Not found: '" + name + "'.");
             }
         }
+
+    private:
+        /**
+         * Non-owning tag pointing at this AttributableData wrapper. It backs
+         * Writable::m_weakOwner so the owner weak link can verify at runtime
+         * whether this wrapper is still alive. The alias does not own the
+         * wrapper, so no reference cycle is created.
+         *
+         * Rationale: The more immediately obvious solution would be to derive
+         * the weak pointer inside Writable from Attributable::m_attri. But, at
+         * the time of SeriesData::~SeriesData(), that pointer no longer exists,
+         * while the SeriesData instance is still there (it is currently being
+         * destroyed, after all). Since the destruction logic flushes, it needs
+         * the backpointers still functional. Hence, using the owner alias
+         * extends the lifetime of the backpointer until the last flush / makes
+         * SeriesData destructible without any external owners still alive.
+         */
+        std::shared_ptr<AttributableData> m_ownerAlias;
     };
 
     template <typename, typename>
@@ -572,13 +590,26 @@ OPENPMD_protected
         }
         return &*opt->value();
     }
-    Writable *&parent()
+    Writable *parent()
     {
-        return writable().parent;
+        return writable().parent();
     }
     Writable const *parent() const
     {
-        return writable().parent;
+        return writable().parent();
+    }
+    /** Establish the weak parent link. */
+    void setParentLink(Writable &w)
+    {
+        auto parent = w.m_weakOwner.lock();
+        if (!parent)
+        {
+            throw error::Internal(
+                "[Attributable] Internal error: Parent has no owning "
+                "AttributableData.");
+        }
+        writable().m_weakParent = static_cast<
+            std::shared_ptr<internal::SharedAttributableData> const &>(*parent);
     }
     Writable &writable()
     {
@@ -662,21 +693,13 @@ OPENPMD_protected
      * * If dirty_in is false: Only sets `this` to `dirtyRecursive == false`.
      *   The caller must ensure that the invariant holds (e.g. clearing
      *   everything during flushing or reading logic).
+     *
+     * The walk validates each weak parent link, so it never dereferences a
+     * destroyed parent. Because it can stop at an already-dirty ancestor
+     * before reaching a detached Iteration, callers that enqueue I/O must use
+     * a checked hierarchy traversal (e.g. containingIteration()) instead.
      */
-    void setDirtyRecursive(bool dirty_in)
-    {
-        auto &w = writable();
-        w.dirtyRecursive = dirty_in;
-        if (dirty_in)
-        {
-            auto current = w.parent;
-            while (current && !current->dirtyRecursive)
-            {
-                current->dirtyRecursive = true;
-                current = current->parent;
-            }
-        }
-    }
+    void setDirtyRecursive(bool dirty_in);
     bool written() const
     {
         return writable().written;
@@ -700,6 +723,21 @@ OPENPMD_protected
     void setWritten(bool val, EnqueueAsynchronously);
 
 private:
+    /**
+     * Whether the given data object is the Series at the root of the
+     * hierarchy. Used to distinguish a valid root from a detached node that
+     * no longer has a weak parent link.
+     */
+    static bool isSeriesNode(internal::AttributableData *);
+
+    /**
+     * Walk from this object to the Series via the weak parent links.
+     * Throws error::WrongAPIUsage if a link has expired or a detached node is
+     * encountered, so the parent chain is never dereferenced after it has been
+     * destroyed.
+     */
+    std::vector<internal::AttributableData *> chainToRoot() const;
+
     /**
      * @brief Link with parent.
      *
@@ -765,6 +803,6 @@ Attributable::readVectorFloatingpoint(std::string const &key) const
         std::is_floating_point<T>::value,
         "Type of attribute must be floating point");
 
-    return getAttribute(key).get<std::vector<T> >();
+    return getAttribute(key).get<std::vector<T>>();
 }
 } // namespace openPMD

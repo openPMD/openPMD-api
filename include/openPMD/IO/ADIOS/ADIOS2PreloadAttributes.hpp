@@ -172,6 +172,12 @@ struct AdiosAttributes
     std::variant<RandomAccess_t, StreamAccess_t> m_data = StreamAccess_t{};
 
     /*
+     * In many_iterations mode, assume that the set of attribute names is
+     * homogeneous across steps and cache it after the first step.
+     */
+    bool m_staticMetadata = false;
+
+    /*
      * Needs to be this somewhat ugly API since the AvailableAttributes map has
      * a different type depending if we use preparsing or not. If we don't use
      * preparsing, we just use the returned std::map<std::string,
@@ -195,9 +201,9 @@ struct AdiosAttributes
                     return std::forward<Functor>(f)(
                         attribute_data.availableAttributes());
                 },
-                [step, &f, &IO](StreamAccess_t &sa) -> ret_t {
+                [this, step, &f, &IO](StreamAccess_t &sa) -> ret_t {
                     if (!sa.m_attributes.has_value() ||
-                        sa.m_currentStep != step)
+                        (!m_staticMetadata && sa.m_currentStep != step))
                     {
                         sa = StreamAccess_t{step, IO.AvailableAttributes()};
                     }

@@ -218,18 +218,6 @@ public:
      */
     std::set<std::string> uncommittedAttributes;
 
-    /*
-     * The openPMD API will generally create new attributes for each
-     * iteration. This results in a growing number of attributes over time.
-     * In streaming-based modes, these will be completely sent anew in each
-     * iteration. If the following boolean is true, old attributes will be
-     * removed upon CLOSE_GROUP.
-     * Should not be set to true in persistent backends.
-     * Will be automatically set by ADIOS2File::configure_IO depending
-     * on chosen ADIOS2 engine and can not be explicitly overridden by user.
-     */
-    bool optimizeAttributesStreaming = false;
-
     using ParsePreference = Parameter<Operation::OPEN_FILE>::ParsePreference;
     ParsePreference parsePreference = ParsePreference::UpFront;
 

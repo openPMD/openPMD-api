@@ -56,6 +56,10 @@ namespace internal
 // this check can be too costly in some setups
 #if openPMD_USE_INVASIVE_TESTS
 
+        /*
+         * containingIteration() walks via the checked weak links, so it also
+         * rejects handles whose Iteration has already been erased.
+         */
         auto maybe_an_iteration = a.containingIteration().first;
         if (!maybe_an_iteration.has_value())
         {

@@ -295,11 +295,11 @@ std::string openPMD::concrete_h5_file_position(Writable *w)
 {
     std::stack<Writable *> hierarchy;
     if (!w->abstractFilePosition)
-        w = w->parent;
+        w = w->parent();
     while (w)
     {
         hierarchy.push(w);
-        w = w->parent;
+        w = w->parent();
     }
 
     std::string pos;

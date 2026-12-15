@@ -30,6 +30,7 @@
 #include "openPMD/auxiliary/Variant.hpp"
 #include "openPMD/backend/Attribute.hpp"
 #include "openPMD/backend/ParsePreference.hpp"
+#include "openPMD/backend/WritableId.hpp"
 
 #include <any>
 #include <cstddef>
@@ -771,7 +772,8 @@ template <>
 struct OPENPMDAPI_EXPORT
     Parameter<Operation::DEREGISTER> : public AbstractParameter
 {
-    Parameter(void const *ptr_in) : former_parent(ptr_in)
+    Parameter(void const *ptr_in, WritableId writable_id_in)
+        : former_parent(ptr_in), writable_id(writable_id_in)
     {}
 
     Parameter(Parameter const &) = default;
@@ -788,6 +790,12 @@ struct OPENPMDAPI_EXPORT
 
     // Just for verbose logging.
     void const *former_parent = nullptr;
+    /*
+     * Stable identity of the Writable that is being deregistered. Carried by
+     * value so that this task does not depend on the (dangling) address of the
+     * destroyed Writable.
+     */
+    WritableId writable_id = 0;
 };
 
 template <>
